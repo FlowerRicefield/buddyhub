@@ -131,9 +131,25 @@
                         <span>タスクを追加</span>
                     </button>
                 </div>
+
+                <!-- 検索・フィルタ -->
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <div class="relative flex-1 min-w-0">
+                        <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"></i>
+                        <input type="text" id="task-search-input" placeholder="タイトル・詳細・担当者・ラベルで検索..." class="w-full bg-slate-800/60 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500 placeholder-slate-500" oninput="applyTaskFilter()">
+                    </div>
+                    <select id="task-priority-filter" onchange="applyTaskFilter()" class="bg-slate-800/60 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+                        <option value="">優先度: すべて</option>
+                        <option value="high">優先度: 高</option>
+                        <option value="medium">優先度: 中</option>
+                        <option value="low">優先度: 低</option>
+                    </select>
+                    <button onclick="resetTaskFilter()" class="bg-slate-700/60 hover:bg-slate-600/70 border border-slate-600 px-3 py-2 rounded-lg text-sm text-slate-300 transition">クリア</button>
+                </div>
+
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start pb-8">
                     <!-- TODO -->
-                    <div class="bg-slate-800/40 p-4 rounded-xl border border-slate-700/50 flex flex-col min-h-[300px] lg:min-h-[500px]">
+                    <div class="board-col bg-slate-800/40 p-4 rounded-xl border border-slate-700/50 flex flex-col min-h-[300px] lg:min-h-[500px] transition-colors" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'todo')">
                         <div class="flex justify-between items-center mb-3">
                             <span class="text-xs font-bold uppercase tracking-wider text-slate-400">未着手 (Todo)</span>
                             <span id="count-todo" class="bg-slate-700 text-slate-300 text-xs px-2 py-0.5 rounded-full">0</span>
@@ -141,7 +157,7 @@
                         <div id="col-todo" class="space-y-3 flex-1"></div>
                     </div>
                     <!-- IN PROGRESS -->
-                    <div class="bg-slate-800/40 p-4 rounded-xl border border-slate-700/50 flex flex-col min-h-[300px] lg:min-h-[500px]">
+                    <div class="board-col bg-slate-800/40 p-4 rounded-xl border border-slate-700/50 flex flex-col min-h-[300px] lg:min-h-[500px] transition-colors" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'progress')">
                         <div class="flex justify-between items-center mb-3">
                             <span class="text-xs font-bold uppercase tracking-wider text-amber-400">進行中 (In Progress)</span>
                             <span id="count-progress" class="bg-amber-500/10 text-amber-400 text-xs px-2 py-0.5 rounded-full">0</span>
@@ -149,7 +165,7 @@
                         <div id="col-progress" class="space-y-3 flex-1"></div>
                     </div>
                     <!-- REVIEW -->
-                    <div class="bg-slate-800/40 p-4 rounded-xl border border-slate-700/50 flex flex-col min-h-[300px] lg:min-h-[500px]">
+                    <div class="board-col bg-slate-800/40 p-4 rounded-xl border border-slate-700/50 flex flex-col min-h-[300px] lg:min-h-[500px] transition-colors" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'review')">
                         <div class="flex justify-between items-center mb-3">
                             <span class="text-xs font-bold uppercase tracking-wider text-purple-400">確認中 (Review)</span>
                             <span id="count-review" class="bg-purple-500/10 text-purple-400 text-xs px-2 py-0.5 rounded-full">0</span>
@@ -157,7 +173,7 @@
                         <div id="col-review" class="space-y-3 flex-1"></div>
                     </div>
                     <!-- DONE -->
-                    <div class="bg-slate-800/40 p-4 rounded-xl border border-slate-700/50 flex flex-col min-h-[300px] lg:min-h-[500px]">
+                    <div class="board-col bg-slate-800/40 p-4 rounded-xl border border-slate-700/50 flex flex-col min-h-[300px] lg:min-h-[500px] transition-colors" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'done')">
                         <div class="flex justify-between items-center mb-3">
                             <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">完了 (Done)</span>
                             <span id="count-done" class="bg-emerald-500/10 text-emerald-400 text-xs px-2 py-0.5 rounded-full">0</span>
@@ -253,10 +269,10 @@
         <div id="mobile-overlay" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-10 md:hidden" onclick="toggleSidebar()"></div>
     </div>
 
-    <!-- 各種モーダル (変更なし) -->
+    <!-- タスク追加/編集モーダル -->
     <div id="modal-task" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-        <div class="bg-slate-800 border border-slate-700 rounded-xl p-5 sm:p-6 w-full max-w-md space-y-4 shadow-2xl">
-            <h3 class="text-lg font-bold text-slate-100 flex items-center">
+        <div class="bg-slate-800 border border-slate-700 rounded-xl p-5 sm:p-6 w-full max-w-lg space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <h3 id="modal-task-title" class="text-lg font-bold text-slate-100 flex items-center">
                 <i data-lucide="check-square" class="w-5 h-5 mr-2 text-indigo-400"></i>新規タスク追加
             </h3>
             <div class="space-y-1">
@@ -267,10 +283,40 @@
                 <label class="text-xs text-slate-400 font-medium">詳細・メモ</label>
                 <textarea id="task-desc" class="w-full h-24 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500 resize-none placeholder-slate-600" placeholder="必要な作業や留意事項など"></textarea>
             </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="space-y-1">
+                    <label class="text-xs text-slate-400 font-medium">担当者</label>
+                    <input type="text" id="task-assignee" list="member-list" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500 placeholder-slate-600" placeholder="例: たろう">
+                    <datalist id="member-list">
+                        <option value="自分"></option>
+                        <option value="たろう"></option>
+                        <option value="じろう"></option>
+                    </datalist>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-xs text-slate-400 font-medium">期限</label>
+                    <input type="date" id="task-due" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500 text-slate-200 [color-scheme:dark]">
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="space-y-1">
+                    <label class="text-xs text-slate-400 font-medium">優先度</label>
+                    <select id="task-priority" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500 text-slate-200">
+                        <option value="">なし</option>
+                        <option value="high">高</option>
+                        <option value="medium">中</option>
+                        <option value="low">低</option>
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-xs text-slate-400 font-medium">ラベル (カンマ区切り)</label>
+                    <input type="text" id="task-labels" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500 placeholder-slate-600" placeholder="例: UI, バグ">
+                </div>
+            </div>
             <div class="flex justify-end space-x-3 pt-4 border-t border-slate-700/50">
                 <button onclick="closeTaskModal()" class="px-4 py-2 text-sm text-slate-400 hover:text-slate-200 transition bg-slate-700/50 hover:bg-slate-700 rounded-lg">キャンセル</button>
                 <button onclick="submitTask()" class="bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-lg text-sm font-medium text-white transition flex items-center">
-                    <i data-lucide="plus" class="w-4 h-4 mr-1"></i>追加
+                    <i data-lucide="plus" class="w-4 h-4 mr-1"></i><span id="task-submit-label">追加</span>
                 </button>
             </div>
         </div>
