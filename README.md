@@ -11,7 +11,7 @@
 
 ## 技術スタック
 
-- 静的 HTML（`index.html`）+ ロジック（`app.js`）の2ファイル構成
+- 静的 HTML（`index.html`）+ 機能別に分割した JS モジュール（`js/`）
 - [Tailwind CSS](https://tailwindcss.com/)（CDN）
 - [Lucide Icons](https://lucide.dev/)（CDN）
 - バックエンドなし・データはブラウザの `localStorage` に自動保存（リロードしても保持）
@@ -35,13 +35,33 @@ npm run dev
 
 ブラウザで http://localhost:3000 を開きます。
 
+## テスト
+
+```bash
+npm test
+```
+
+全 JS モジュールの構文チェックとスモークテスト（初期化・永続化・タスクCRUD・フィルタ・DnD・データ正規化）を実行します。
+
 ## 構成
 
 ```
-index.html        アプリの構造（HTML）
-app.js            全ロジック（状態管理・永続化・レンダリング）
-package.json      npm スクリプト（serve による静的サーバー）
+index.html              アプリの構造（HTML）
+js/core.js              状態管理・永続化・共通ユーティリティ
+js/projects.js          サイドバー・プロジェクト管理
+js/tasks.js             タスクボード（DnD・フィルタ・編集）
+js/chat.js              チャット・ファイル共有
+js/files.js             ファイル一覧・履歴・コミット
+js/wiki.js              Wiki・Markdown 描画
+tests/smoke.test.js     スモークテスト
+ROADMAP.md              開発ロードマップ（並行開発タスク一覧）
+AGENTS.md               開発ガイド（AI エージェント向け）
+package.json            npm スクリプト（serve / test）
 ```
+
+## 開発への参加
+
+並行開発のタスク管理は [ROADMAP.md](ROADMAP.md) と GitHub Issue で行っています。規約・ブランチ戦略・コミット規約は [AGENTS.md](AGENTS.md) を参照してください。
 
 ## データ保存について
 

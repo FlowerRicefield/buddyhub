@@ -1,0 +1,174 @@
+// BuddyHub スモークテスト
+// ブラウザのDOM・APIを最小限スタブし、全モジュールを読み込み順に結合して実行する。
+// 構文チェックと主要機能の動作（初期化・永続化・タスクCRUD・フィルタ・DnD・正規化）を検証する。
+// 実行: npm test
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.join(__dirname, '..');
+const SCRIPT_ORDER = ['core.js', 'projects.js', 'tasks.js', 'chat.js', 'files.js', 'wiki.js'];
+
+let passed = 0;
+function assert(cond, label) {
+    if (!cond) {
+        console.error('✗ FAIL: ' + label);
+        process.exitCode = 1;
+        throw new Error('FAIL: ' + label);
+    }
+    passed++;
+    console.log('  ✓ ' + label);
+}
+
+// --- 構文チェック ---
+console.log('■ 構文チェック');
+SCRIPT_ORDER.forEach(file => {
+    const src = fs.readFileSync(path.join(ROOT, 'js', file), 'utf8');
+    new vm.Script(src, { filename: file }); // コンパイルに失敗したら throw
+    console.log('  ✓ js/' + file + ' の構文 OK');
+});
+
+// --- 実行環境スタブ ---
+const pending = { cb: null };
+const els = {};
+
+function makeStub(name) {
+    const el = {
+        name,
+        classList: { add() {}, remove() {}, replace() {}, contains: () => false },
+        addEventListener() {}, focus() {}, scrollIntoView() {},
+        scrollTop: 0, scrollHeight: 0, style: {},
+        value: '', _html: '', innerText: '',
+        draggable: false, className: '', hidden: false,
+        _children: [],
+        appendChild(child) { this._children.push(child); },
+        setAttribute(k, v) { this.attrs = this.attrs || {}; this.attrs[k] = v; }
+    };
+    Object.defineProperty(el, 'innerHTML', {
+        get() { return el._html; },
+        set(v) { el._html = String(v); el._children = []; }
+    });
+    return el;
+}
+function getStub(id) { if (!els[id]) els[id] = makeStub(id); return els[id]; }
+
+function freshContext(initialStorage) {
+    const local = {
+        _s: initialStorage ? Object.assign({}, initialStorage) : {},
+        getItem(k) { return Object.prototype.hasOwnProperty.call(this._s, k) ? this._s[k] : null; },
+        setItem(k, v) { this._s[k] = String(v); },
+        removeItem(k) { delete this._s[k]; }
+    };
+    const ctx = {
+        window: {
+            innerWidth: 1024,
+            navigator: { platform: 'Linux' },
+            addEventListener(evt, cb) { if (evt === 'DOMContentLoaded') this.cb = cb; }
+        },
+        document: {
+            getElementById: getStub,
+            querySelectorAll: () => ({ forEach() {} }),
+            addEventListener() {},
+            createElement: () => makeStub('el')
+        },
+        localStorage: local,
+        lucide: { createIcons() {} },
+        setTimeout: () => 0,
+        alert: () => {}, confirm: () => true, prompt: () => null,
+        console, JSON, Math, Date, Object, Array, String, RegExp, Number
+    };
+    vm.createContext(ctx);
+    const allSrc = SCRIPT_ORDER.map(f => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n');
+    vm.runInContext(allSrc, ctx, { filename: 'app.js' });
+    ctx.window.cb(); // DOMContentLoaded を発火
+    return ctx;
+}
+
+function savedState(ctx) {
+    return JSON.parse(ctx.localStorage.getItem('buddyhub.appstate.v1'));
+}
+
+// --- スモークテスト本体 ---
+console.log('■ スモークテスト');
+const context = freshContext();
+
+// 1) 初回起動でサンプルデータが保存される
+let state = savedState(context);
+assert(state && Object.keys(state.projects).length === 3, '初回起動でサンプルデータが保存される');
+
+// 2) サンプルタスクに新フィールドが含まれる
+const t1 = state.projects[state.currentProjectId].tasks.find(t => t.id === 1);
+assert(t1 && t1.priority === 'high' && t1.assignee === 'たろう' && Array.isArray(t1.labels), 'サンプルタスクの新フィールド(優先度/担当者/ラベル)');
+
+// 3) チャット送信が永続化される
+getStub('chat-input').value = '永続化テスト';
+context.sendChatMessage();
+state = savedState(context);
+assert(state.projects[state.currentProjectId].chats.some(c => c.text === '永続化テスト'), 'チャット送信が保存される');
+
+// 4) 特殊文字入りファイル名の共有 → 保存 → プレビュー（onclick 注入バグ対策）
+getStub('share-filename').value = "it's \"quoted\".json";
+getStub('share-content').value = '{"a": 1}';
+context.submitShareFile();
+state = savedState(context);
+const proj = state.projects[state.currentProjectId];
+assert(!!proj.files["it's \"quoted\".json"], '特殊文字ファイル名が保存される');
+const key = context.fileRef("it's \"quoted\".json");
+context.previewFileRef(key);
+assert(getStub('viewer-filename').innerText === "it's \"quoted\".json", 'ファイル参照レジストリでプレビューを開ける');
+
+// 5) タスク追加（全フィールド）
+getStub('task-title').value = 'テストタスク';
+getStub('task-assignee').value = 'じろう';
+getStub('task-due').value = '2026-08-10';
+getStub('task-priority').value = 'high';
+getStub('task-labels').value = 'board, drag';
+context.submitTask();
+state = savedState(context);
+const added = state.projects[state.currentProjectId].tasks.find(t => t.title === 'テストタスク');
+assert(added && added.priority === 'high' && added.labels.join(',') === 'board,drag' && added.assignee === 'じろう', 'タスク追加(担当者/期限/優先度/ラベル)');
+
+// 6) タスク編集（追加ではなく更新）
+context.openEditTaskModal(added.id);
+assert(getStub('task-title').value === 'テストタスク', '編集モーダルに値が入る');
+getStub('task-title').value = 'テストタスク(改)';
+getStub('task-priority').value = 'low';
+context.submitTask();
+state = savedState(context);
+const updated = state.projects[state.currentProjectId].tasks.find(t => t.id === added.id);
+assert(updated.title === 'テストタスク(改)' && updated.priority === 'low', 'タスク編集で更新される');
+assert(state.projects[state.currentProjectId].tasks.length === 4, '編集でタスクが増えない');
+
+// 7) 検索フィルタ
+const colTodo = getStub('col-todo'), colProgress = getStub('col-progress'), colDone = getStub('col-done');
+getStub('task-search-input').value = 'じろう';
+context.applyTaskFilter();
+assert(colTodo._children.length === 1 && colProgress._children.length === 1 && colDone._children.length === 0, '検索フィルタ(担当者: じろう)で絞り込み');
+
+// 8) 優先度フィルタ + クリア
+getStub('task-search-input').value = '';
+getStub('task-priority-filter').value = 'high';
+context.applyTaskFilter();
+assert(colTodo._children.length === 1 && colProgress._children.length === 0, '優先度フィルタ(高)');
+context.resetTaskFilter();
+assert(colTodo._children.length === 2 && colProgress._children.length === 1 && colDone._children.length === 1, 'フィルタクリアで全件復帰');
+
+// 9) DnD ドロップでステータス移動
+context.handleDrop({ preventDefault() {}, dataTransfer: { getData: () => String(added.id) }, currentTarget: makeStub('col') }, 'progress');
+state = savedState(context);
+assert(state.projects[state.currentProjectId].tasks.find(t => t.id === added.id).status === 'progress', 'DnDドロップでステータス移動');
+
+// 10) ページ切替
+context.switchPage(2);
+assert(getStub('page-tabs')._html.indexOf('switchPage(2)') !== -1, 'ページ切替でタブが描画される');
+
+// 11) 旧データの正規化（v1互換）
+const legacyData = { currentProjectId: 'p1', currentUser: '自分', projects: { p1: { name: 'x', tasks: [{ id: 9, title: '旧タスク', status: 'todo' }], chats: [], files: {}, wikis: {} } } };
+const ctx2 = freshContext({ 'buddyhub.appstate.v1': JSON.stringify(legacyData) });
+ctx2.commit();
+state = savedState(ctx2);
+const legacy = state.projects.p1.tasks.find(t => t.id === 9);
+assert(legacy.desc === '' && legacy.assignee === '' && legacy.due === '' && legacy.priority === '' && Array.isArray(legacy.labels), '旧データの新フィールド正規化');
+
+console.log('\nすべて成功 (' + passed + ' 項目)');

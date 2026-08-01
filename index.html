@@ -346,6 +346,12 @@
         </div>
     </div>
 
-    <script src="app.js"></script>
+    <!-- ロジックは機能ごとに分割（読み込み順に依存: core を最初に） -->
+    <script src="js/core.js"></script>
+    <script src="js/projects.js"></script>
+    <script src="js/tasks.js"></script>
+    <script src="js/chat.js"></script>
+    <script src="js/files.js"></script>
+    <script src="js/wiki.js"></script>
 </body>
 </html>
