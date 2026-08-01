@@ -1,0 +1,24 @@
+{
+  "name": "buddyhub",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "serve . -l 3000",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FlowerRicefield/buddyhub.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/FlowerRicefield/buddyhub/issues"
+  },
+  "homepage": "https://github.com/FlowerRicefield/buddyhub#readme",
+  "devDependencies": {
+    "serve": "^14.2.6"
+  }
+}
