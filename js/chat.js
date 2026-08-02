@@ -54,39 +54,10 @@ function renderChats(chats, proj) {
                 return (
                     sep +
                     group.items
-                        .map((chat) => {
-                            const isMe = chat.user === appState.currentUser;
-                            const wrapperClass = isMe ? 'flex-row-reverse space-x-reverse' : '';
-                            const bubbleClass = isMe
-                                ? 'bg-indigo-600/30 border-indigo-500/40 rounded-tr-none'
-                                : 'bg-slate-800 border-slate-700/50 rounded-tl-none';
-                            if (chat.type === 'file') {
-                                return `
-                        <div class="flex items-start space-x-3 ${wrapperClass} w-full">
-                            <div class="w-8 h-8 rounded-full ${isMe ? 'bg-indigo-600' : 'bg-slate-600'} flex items-center justify-center text-xs font-bold shrink-0 text-white shadow">${chat.user[0]}</div>
-                            <div class="space-y-1 flex-1 max-w-[85%] sm:max-w-md">
-                                <div class="flex items-baseline space-x-2 ${isMe ? 'justify-end' : ''}"><span class="text-xs font-medium text-slate-400">${chat.user}</span><span class="text-[10px] text-slate-500">${chat.time}</span></div>
-                                <div class="bg-slate-800 border border-slate-700 rounded-xl p-3 shadow-sm">
-                                    <div class="flex items-center space-x-1 mb-2 text-xs text-slate-400"><i data-lucide="share" class="w-3 h-3"></i><span>ファイルを共有しました</span></div>
-                                    <div class="bg-slate-900 border border-slate-700/60 rounded-lg p-2.5 flex items-center justify-between">
-                                        <div class="flex items-center space-x-2 overflow-hidden flex-1 mr-2"><i data-lucide="file-code" class="text-indigo-400 w-5 h-5 shrink-0"></i><span class="text-sm font-mono text-slate-200 truncate">${escapeHtml(chat.filename)}</span></div>
-                                        <button onclick="switchPage(2); previewFileRef('${fileRef(chat.filename)}')" class="shrink-0 text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded transition">開く</button>
-                                    </div>
-                                    ${chat.text ? `<p class="mt-2 text-sm text-slate-300">${escapeHtml(chat.text)}</p>` : ''}
-                                </div>
-                            </div>
-                        </div>`;
-                            } else {
-                                return `
-                        <div class="flex items-start space-x-3 ${wrapperClass} w-full">
-                            <div class="w-8 h-8 rounded-full ${isMe ? 'bg-indigo-600' : 'bg-slate-600'} flex items-center justify-center text-xs font-bold shrink-0 text-white shadow">${chat.user[0]}</div>
-                            <div class="flex-1 max-w-[85%] sm:max-w-md space-y-1">
-                                <div class="flex items-baseline space-x-2 ${isMe ? 'justify-end' : ''}"><span class="text-xs font-medium text-slate-400">${chat.user}</span><span class="text-[10px] text-slate-500">${chat.time}</span></div>
-                                <div class="px-4 py-2.5 rounded-2xl border shadow-sm ${bubbleClass} inline-block ${isMe ? 'float-right' : ''}"><p class="text-sm text-slate-200 leading-relaxed whitespace-pre-wrap break-words">${escapeHtml(chat.text)}</p></div>
-                                <div class="clear-both"></div>
-                            </div>
-                        </div>`;
-                            }
+                        .map((chat, i) => {
+                            const prev = group.items[i - 1];
+                            const isSameAuthor = prev && prev.user === chat.user;
+                            return renderChatBubble(chat, { grouped: isSameAuthor });
                         })
                         .join('')
                 );
@@ -96,6 +67,37 @@ function renderChats(chats, proj) {
         container.scrollTop = container.scrollHeight;
         lucide.createIcons();
     }, 10);
+}
+
+function renderChatBubble(chat, { grouped }) {
+    const isMe = chat.user === appState.currentUser;
+    const time = `<span class="text-[10px] ${isMe ? 'text-indigo-200' : 'text-slate-500'} shrink-0">${chat.time}</span>`;
+    const bubbleClasses = isMe
+        ? 'bg-indigo-600 rounded-2xl rounded-tr-sm text-white'
+        : 'bg-slate-800 border border-slate-700/50 rounded-2xl rounded-tl-sm';
+    const fileCard = `
+        <div class="flex items-center space-x-1 mb-2 text-xs ${isMe ? 'text-indigo-100' : 'text-slate-400'}"><i data-lucide="share" class="w-3 h-3"></i><span>ファイルを共有しました</span></div>
+        <div class="${isMe ? 'bg-indigo-500/30' : 'bg-slate-900'} border ${isMe ? 'border-indigo-400/40' : 'border-slate-700/60'} rounded-lg p-2.5 flex items-center justify-between">
+            <div class="flex items-center space-x-2 overflow-hidden flex-1 mr-2"><i data-lucide="file-code" class="${isMe ? 'text-white' : 'text-indigo-400'} w-5 h-5 shrink-0"></i><span class="text-sm font-mono ${isMe ? 'text-white' : 'text-slate-200'} truncate">${escapeHtml(chat.filename)}</span></div>
+            <button onclick="switchPage(2); previewFileRef('${fileRef(chat.filename)}')" class="shrink-0 text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded transition">開く</button>
+        </div>`;
+    let body;
+    if (chat.type === 'file') {
+        body = fileCard + (chat.text ? `<p class="mt-2 text-sm ${isMe ? 'text-white' : 'text-slate-300'}">${escapeHtml(chat.text)}</p>` : '');
+    } else {
+        body = `<p class="text-sm ${isMe ? 'text-white' : 'text-slate-200'} leading-relaxed whitespace-pre-wrap break-words">${escapeHtml(chat.text)}</p>`;
+    }
+    const bubble = `<div class="px-4 py-2.5 ${bubbleClasses} shadow-sm inline-block max-w-[85%] sm:max-w-md"><div class="flex items-end gap-2">${body}${time}</div></div>`;
+    if (isMe) {
+        return `<div class="flex justify-end w-full ${grouped ? 'mt-1' : 'mt-3'}">${bubble}</div>`;
+    }
+    const avatar = grouped
+        ? '<div class="w-8 shrink-0"></div>'
+        : `<div class="w-8 h-8 rounded-full bg-slate-600 flex items-center justify-center text-xs font-bold shrink-0 text-white shadow">${escapeHtml(chat.user[0])}</div>`;
+    const meta = grouped
+        ? ''
+        : `<div class="flex items-baseline space-x-2"><span class="text-xs font-medium text-slate-400">${escapeHtml(chat.user)}</span></div>`;
+    return `<div class="flex items-start space-x-3 w-full ${grouped ? 'mt-1' : 'mt-3'}">${avatar}<div class="flex-1 min-w-0 space-y-1">${meta}${bubble}</div></div>`;
 }
 
 function sendChatMessage() {
