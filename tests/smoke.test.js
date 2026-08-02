@@ -23,14 +23,13 @@ function assert(cond, label) {
 
 // --- 構文チェック ---
 console.log('■ 構文チェック');
-SCRIPT_ORDER.forEach(file => {
+SCRIPT_ORDER.forEach((file) => {
     const src = fs.readFileSync(path.join(ROOT, 'js', file), 'utf8');
     new vm.Script(src, { filename: file }); // コンパイルに失敗したら throw
     console.log('  ✓ js/' + file + ' の構文 OK');
 });
 
 // --- 実行環境スタブ ---
-const pending = { cb: null };
 const els = {};
 
 function makeStub(name) {
@@ -39,40 +38,86 @@ function makeStub(name) {
         _classes: [],
         classList: {
             _el: null,
-            add() { const c = arguments[0]; if(c && !el._classes.includes(c)) el._classes.push(c); },
-            remove() { const c = arguments[0]; const i = el._classes.indexOf(c); if(i >= 0) el._classes.splice(i, 1); },
-            replace(o, n) { el.classList.remove(o); el.classList.add(n); },
-            toggle: c => { if(el._classes.includes(c)) { el.classList.remove(c); return false; } el.classList.add(c); return true; },
-            contains: c => el._classes.includes(c)
+            add() {
+                const c = arguments[0];
+                if (c && !el._classes.includes(c)) el._classes.push(c);
+            },
+            remove() {
+                const c = arguments[0];
+                const i = el._classes.indexOf(c);
+                if (i >= 0) el._classes.splice(i, 1);
+            },
+            replace(o, n) {
+                el.classList.remove(o);
+                el.classList.add(n);
+            },
+            toggle: (c) => {
+                if (el._classes.includes(c)) {
+                    el.classList.remove(c);
+                    return false;
+                }
+                el.classList.add(c);
+                return true;
+            },
+            contains: (c) => el._classes.includes(c)
         },
-        addEventListener() {}, focus() {}, scrollIntoView() {},
-        scrollTop: 0, scrollHeight: 0, style: {},
-        value: '', _html: '', innerText: '',
-        draggable: false, className: '', hidden: false,
+        addEventListener() {},
+        focus() {},
+        scrollIntoView() {},
+        scrollTop: 0,
+        scrollHeight: 0,
+        style: {},
+        value: '',
+        _html: '',
+        innerText: '',
+        draggable: false,
+        className: '',
+        hidden: false,
         _children: [],
-        appendChild(child) { this._children.push(child); },
-        setAttribute(k, v) { this.attrs = this.attrs || {}; this.attrs[k] = v; }
+        appendChild(child) {
+            this._children.push(child);
+        },
+        setAttribute(k, v) {
+            this.attrs = this.attrs || {};
+            this.attrs[k] = v;
+        }
     };
     Object.defineProperty(el, 'innerHTML', {
-        get() { return el._html; },
-        set(v) { el._html = String(v); el._children = []; }
+        get() {
+            return el._html;
+        },
+        set(v) {
+            el._html = String(v);
+            el._children = [];
+        }
     });
     return el;
 }
-function getStub(id) { if (!els[id]) els[id] = makeStub(id); return els[id]; }
+function getStub(id) {
+    if (!els[id]) els[id] = makeStub(id);
+    return els[id];
+}
 
 function freshContext(initialStorage) {
     const local = {
         _s: initialStorage ? Object.assign({}, initialStorage) : {},
-        getItem(k) { return Object.prototype.hasOwnProperty.call(this._s, k) ? this._s[k] : null; },
-        setItem(k, v) { this._s[k] = String(v); },
-        removeItem(k) { delete this._s[k]; }
+        getItem(k) {
+            return Object.prototype.hasOwnProperty.call(this._s, k) ? this._s[k] : null;
+        },
+        setItem(k, v) {
+            this._s[k] = String(v);
+        },
+        removeItem(k) {
+            delete this._s[k];
+        }
     };
     const ctx = {
         window: {
             innerWidth: 1024,
             navigator: { platform: 'Linux' },
-            addEventListener(evt, cb) { if (evt === 'DOMContentLoaded') this.cb = cb; }
+            addEventListener(evt, cb) {
+                if (evt === 'DOMContentLoaded') this.cb = cb;
+            }
         },
         document: {
             getElementById: getStub,
@@ -83,18 +128,29 @@ function freshContext(initialStorage) {
         localStorage: local,
         lucide: { createIcons() {} },
         setTimeout: () => 0,
-        alert: () => {}, confirm: () => true, prompt: () => null,
+        alert: () => {},
+        confirm: () => true,
+        prompt: () => null,
         FileReader: class {
             readAsDataURL(file) {
                 this.onload({ target: { result: 'data:application/octet-stream;base64,' + btoa(file.name) } });
             }
         },
-        console, JSON, Math, Date, Object, Array, String, RegExp, Number, btoa: (s) => Buffer.from(s).toString('base64')
+        console,
+        JSON,
+        Math,
+        Date,
+        Object,
+        Array,
+        String,
+        RegExp,
+        Number,
+        btoa: (s) => Buffer.from(s).toString('base64')
     };
     vm.createContext(ctx);
     const markedSrc = fs.readFileSync(path.join(ROOT, 'node_modules', 'marked', 'lib', 'marked.umd.js'), 'utf8');
     vm.runInContext(markedSrc, ctx, { filename: 'marked.umd.js' });
-    const allSrc = SCRIPT_ORDER.map(f => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n');
+    const allSrc = SCRIPT_ORDER.map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n');
     vm.runInContext(allSrc, ctx, { filename: 'app.js' });
     ctx.window.cb(); // DOMContentLoaded を発火
     return ctx;
@@ -113,25 +169,31 @@ let state = savedState(context);
 assert(state && Object.keys(state.projects).length === 3, '初回起動でサンプルデータが保存される');
 
 // 2) サンプルタスクに新フィールドが含まれる
-const t1 = state.projects[state.currentProjectId].tasks.find(t => t.id === 1);
-assert(t1 && t1.priority === 'high' && t1.assignee === 'たろう' && Array.isArray(t1.labels), 'サンプルタスクの新フィールド(優先度/担当者/ラベル)');
+const t1 = state.projects[state.currentProjectId].tasks.find((t) => t.id === 1);
+assert(
+    t1 && t1.priority === 'high' && t1.assignee === 'たろう' && Array.isArray(t1.labels),
+    'サンプルタスクの新フィールド(優先度/担当者/ラベル)'
+);
 
 // 3) チャット送信が永続化される
 getStub('chat-input').value = '永続化テスト';
 context.sendChatMessage();
 state = savedState(context);
-assert(state.projects[state.currentProjectId].chats.some(c => c.text === '永続化テスト'), 'チャット送信が保存される');
+assert(
+    state.projects[state.currentProjectId].chats.some((c) => c.text === '永続化テスト'),
+    'チャット送信が保存される'
+);
 
 // 4) 特殊文字入りファイル名の共有 → 保存 → プレビュー（onclick 注入バグ対策）
-getStub('share-filename').value = "it's \"quoted\".json";
+getStub('share-filename').value = 'it\'s "quoted".json';
 getStub('share-content').value = '{"a": 1}';
 context.submitShareFile();
 state = savedState(context);
 const proj = state.projects[state.currentProjectId];
-assert(!!proj.files["it's \"quoted\".json"], '特殊文字ファイル名が保存される');
-const key = context.fileRef("it's \"quoted\".json");
+assert(!!proj.files['it\'s "quoted".json'], '特殊文字ファイル名が保存される');
+const key = context.fileRef('it\'s "quoted".json');
 context.previewFileRef(key);
-assert(getStub('viewer-filename').innerText === "it's \"quoted\".json", 'ファイル参照レジストリでプレビューを開ける');
+assert(getStub('viewer-filename').innerText === 'it\'s "quoted".json', 'ファイル参照レジストリでプレビューを開ける');
 
 // 5) タスク追加（全フィールド）
 getStub('task-title').value = 'テストタスク';
@@ -141,8 +203,11 @@ getStub('task-priority').value = 'high';
 getStub('task-labels').value = 'board, drag';
 context.submitTask();
 state = savedState(context);
-const added = state.projects[state.currentProjectId].tasks.find(t => t.title === 'テストタスク');
-assert(added && added.priority === 'high' && added.labels.join(',') === 'board,drag' && added.assignee === 'じろう', 'タスク追加(担当者/期限/優先度/ラベル)');
+const added = state.projects[state.currentProjectId].tasks.find((t) => t.title === 'テストタスク');
+assert(
+    added && added.priority === 'high' && added.labels.join(',') === 'board,drag' && added.assignee === 'じろう',
+    'タスク追加(担当者/期限/優先度/ラベル)'
+);
 
 // 6) タスク編集（追加ではなく更新）
 context.openEditTaskModal(added.id);
@@ -151,15 +216,20 @@ getStub('task-title').value = 'テストタスク(改)';
 getStub('task-priority').value = 'low';
 context.submitTask();
 state = savedState(context);
-const updated = state.projects[state.currentProjectId].tasks.find(t => t.id === added.id);
+const updated = state.projects[state.currentProjectId].tasks.find((t) => t.id === added.id);
 assert(updated.title === 'テストタスク(改)' && updated.priority === 'low', 'タスク編集で更新される');
 assert(state.projects[state.currentProjectId].tasks.length === 4, '編集でタスクが増えない');
 
 // 7) 検索フィルタ
-const colTodo = getStub('col-todo'), colProgress = getStub('col-progress'), colDone = getStub('col-done');
+const colTodo = getStub('col-todo'),
+    colProgress = getStub('col-progress'),
+    colDone = getStub('col-done');
 getStub('task-search-input').value = 'じろう';
 context.applyTaskFilter();
-assert(colTodo._children.length === 1 && colProgress._children.length === 1 && colDone._children.length === 0, '検索フィルタ(担当者: じろう)で絞り込み');
+assert(
+    colTodo._children.length === 1 && colProgress._children.length === 1 && colDone._children.length === 0,
+    '検索フィルタ(担当者: じろう)で絞り込み'
+);
 
 // 8) 優先度フィルタ + クリア
 getStub('task-search-input').value = '';
@@ -167,27 +237,50 @@ getStub('task-priority-filter').value = 'high';
 context.applyTaskFilter();
 assert(colTodo._children.length === 1 && colProgress._children.length === 0, '優先度フィルタ(高)');
 context.resetTaskFilter();
-assert(colTodo._children.length === 2 && colProgress._children.length === 1 && colDone._children.length === 1, 'フィルタクリアで全件復帰');
+assert(
+    colTodo._children.length === 2 && colProgress._children.length === 1 && colDone._children.length === 1,
+    'フィルタクリアで全件復帰'
+);
 
 // 9) DnD ドロップでステータス移動
-context.handleDrop({ preventDefault() {}, dataTransfer: { getData: () => String(added.id) }, currentTarget: makeStub('col') }, 'progress');
+context.handleDrop(
+    { preventDefault() {}, dataTransfer: { getData: () => String(added.id) }, currentTarget: makeStub('col') },
+    'progress'
+);
 state = savedState(context);
-assert(state.projects[state.currentProjectId].tasks.find(t => t.id === added.id).status === 'progress', 'DnDドロップでステータス移動');
+assert(
+    state.projects[state.currentProjectId].tasks.find((t) => t.id === added.id).status === 'progress',
+    'DnDドロップでステータス移動'
+);
 
 // 10) ページ切替
 context.switchPage(2);
 assert(getStub('page-tabs')._html.indexOf('switchPage(2)') !== -1, 'ページ切替でタブが描画される');
 
 // 11) 旧データの正規化（v1互換）
-const legacyData = { currentProjectId: 'p1', currentUser: '自分', projects: { p1: { name: 'x', tasks: [{ id: 9, title: '旧タスク', status: 'todo' }], chats: [], files: {}, wikis: {} } } };
+const legacyData = {
+    currentProjectId: 'p1',
+    currentUser: '自分',
+    projects: {
+        p1: { name: 'x', tasks: [{ id: 9, title: '旧タスク', status: 'todo' }], chats: [], files: {}, wikis: {} }
+    }
+};
 const ctx2 = freshContext({ 'buddyhub.appstate.v1': JSON.stringify(legacyData) });
 ctx2.commit();
 state = savedState(ctx2);
-const legacy = state.projects.p1.tasks.find(t => t.id === 9);
-assert(legacy.desc === '' && legacy.assignee === '' && legacy.due === '' && legacy.priority === '' && Array.isArray(legacy.labels), '旧データの新フィールド正規化');
+const legacy = state.projects.p1.tasks.find((t) => t.id === 9);
+assert(
+    legacy.desc === '' &&
+        legacy.assignee === '' &&
+        legacy.due === '' &&
+        legacy.priority === '' &&
+        Array.isArray(legacy.labels),
+    '旧データの新フィールド正規化'
+);
 
 // 12) Wiki Markdown 描画（marked 移行後）
-const md = '# 見出し1\n\n**太字** と `コード` を含む段落。\n\n## 見出し2\n- 項目A\n- 項目B\n\n```js\nconst x = 1;\n```\n\n[リンク](https://example.com) と [内部リンク](#page_1)';
+const md =
+    '# 見出し1\n\n**太字** と `コード` を含む段落。\n\n## 見出し2\n- 項目A\n- 項目B\n\n```js\nconst x = 1;\n```\n\n[リンク](https://example.com) と [内部リンク](#page_1)';
 let html = ctx2.parseMarkdown(md);
 assert(html.indexOf('<h1 class="text-2xl font-extrabold') !== -1, 'Wiki: H1 に Tailwind クラスが付与される');
 assert(html.indexOf('<strong>太字</strong>') !== -1, 'Wiki: **太字** が strong になる');
@@ -201,7 +294,10 @@ assert(internalLink && internalLink[0].indexOf('target="_blank"') === -1, 'Wiki:
 // 13) Wiki: テーブル・引用の描画
 const mdTable = '| 列1 | 列2 |\n| --- | --- |\n| A | B |\n\n> 引用です';
 html = ctx2.parseMarkdown(mdTable);
-assert(html.indexOf('<table class="w-full border-collapse') !== -1 && html.indexOf('<th') !== -1, 'Wiki: テーブルが描画される');
+assert(
+    html.indexOf('<table class="w-full border-collapse') !== -1 && html.indexOf('<th') !== -1,
+    'Wiki: テーブルが描画される'
+);
 assert(html.indexOf('<blockquote class="border-l-4') !== -1, 'Wiki: 引用が描画される');
 
 // 14) Wiki: raw HTML はエスケープされる（XSS 対策）
@@ -221,17 +317,22 @@ ctx3.duplicateWikiPage();
 state = savedState(ctx3);
 const copiedWikis = state.projects[state.currentProjectId].wikis;
 assert(Object.keys(copiedWikis).length === wikiCountBefore + 1, 'Wiki: 複製でページ数が増える');
-const copied = Object.values(copiedWikis).find(w => w.title === '開発環境セットアップ手順 (コピー)');
+const copied = Object.values(copiedWikis).find((w) => w.title === '開発環境セットアップ手順 (コピー)');
 assert(copied && copied.body.length > 0, 'Wiki: 複製ページにタイトル(コピー)と本文が入る');
 const listHtml = getStub('wiki-page-list')._html;
-const copyBtnMatch = listHtml.match(new RegExp(`onclick="selectWikiPage\\('${copied.id}'\\)"[^>]*class="[^"]*bg-indigo-600 text-white`));
+const copyBtnMatch = listHtml.match(
+    new RegExp(`onclick="selectWikiPage\\('${copied.id}'\\)"[^>]*class="[^"]*bg-indigo-600 text-white`)
+);
 assert(copyBtnMatch, 'Wiki: 複製後は新しいページが選択される');
 
 // 17) Wiki: ページ削除
 ctx3.deleteWikiPage();
 state = savedState(ctx3);
 assert(!state.projects[state.currentProjectId].wikis[copied.id], 'Wiki: 削除でページが消える');
-assert(Object.keys(state.projects[state.currentProjectId].wikis).length === wikiCountBefore, 'Wiki: 削除でページ数が元に戻る');
+assert(
+    Object.keys(state.projects[state.currentProjectId].wikis).length === wikiCountBefore,
+    'Wiki: 削除でページ数が元に戻る'
+);
 
 // 18) Wiki: 保存履歴の記録
 const ctx4 = freshContext();
@@ -252,26 +353,50 @@ const lastHist = histPage.history[histPage.history.length - 1];
 assert(lastHist.title === '履歴テスト' && lastHist.body === '本文 v1', 'Wiki: 履歴にタイトルと本文が保存される');
 
 // 19) Wiki: 旧データに履歴がバックフィルされる
-const legacyWiki = { currentProjectId: 'p1', currentUser: '自分', projects: { p1: { name: 'x', tasks: [], chats: [], files: {}, wikis: { page_x: { id: 'page_x', title: '旧ページ', body: '旧本文' } } } } };
+const legacyWiki = {
+    currentProjectId: 'p1',
+    currentUser: '自分',
+    projects: {
+        p1: {
+            name: 'x',
+            tasks: [],
+            chats: [],
+            files: {},
+            wikis: { page_x: { id: 'page_x', title: '旧ページ', body: '旧本文' } }
+        }
+    }
+};
 const ctx5 = freshContext({ 'buddyhub.appstate.v1': JSON.stringify(legacyWiki) });
 ctx5.commit();
 state = savedState(ctx5);
 const backfilled = state.projects.p1.wikis.page_x;
-assert(Array.isArray(backfilled.history) && backfilled.history.length === 1 && backfilled.history[0].body === '旧本文', 'Wiki: 旧データに履歴がバックフィルされる');
+assert(
+    Array.isArray(backfilled.history) && backfilled.history.length === 1 && backfilled.history[0].body === '旧本文',
+    'Wiki: 旧データに履歴がバックフィルされる'
+);
 
 // 20) Wiki/ファイル共通: diffLines の行単位差分
 let diff = ctx5.diffLines('a\nb\nc', 'a\nX\nc');
-const addLines = diff.filter(l => l.type === 'add');
-const delLines = diff.filter(l => l.type === 'del');
-assert(addLines.length === 1 && addLines[0].text === 'X' && delLines.length === 1 && delLines[0].text === 'b', 'diffLines: 追加/削除行が判定される');
+const addLines = diff.filter((l) => l.type === 'add');
+const delLines = diff.filter((l) => l.type === 'del');
+assert(
+    addLines.length === 1 && addLines[0].text === 'X' && delLines.length === 1 && delLines[0].text === 'b',
+    'diffLines: 追加/削除行が判定される'
+);
 diff = ctx5.diffLines('same', 'same');
 assert(diff.length === 1 && diff[0].type === 'same', 'diffLines: 変更なしは same のみ');
-assert(ctx5.diffLines('', 'new\nline').every(l => l.type === 'add'), 'diffLines: 新規行は全て add');
+assert(
+    ctx5.diffLines('', 'new\nline').every((l) => l.type === 'add'),
+    'diffLines: 新規行は全て add'
+);
 
 // 21) Wiki: 履歴選択で本文を復元できる
 ctx4.switchWikiHistory(1);
 state = savedState(ctx4);
-assert(getStub('wiki-body-input').value === '本文 v1' || getStub('wiki-body-input').value === '', 'Wiki: 履歴選択で本文が復元される');
+assert(
+    getStub('wiki-body-input').value === '本文 v1' || getStub('wiki-body-input').value === '',
+    'Wiki: 履歴選択で本文が復元される'
+);
 
 // 22) ファイル: 実アップロード (data URL) が保存される
 const ctx6 = freshContext();
@@ -279,13 +404,30 @@ const dataUrl = 'data:application/pdf;base64,JVBERi0xLjcK';
 ctx6.storeUploadedFile('report.pdf', dataUrl, 'application/pdf', 1234);
 state = savedState(ctx6);
 const pdfEntry = state.projects[state.currentProjectId].files['report.pdf'];
-assert(pdfEntry && pdfEntry[0].kind === 'binary' && pdfEntry[0].mime === 'application/pdf' && pdfEntry[0].size === 1234, 'ファイル: バイナリアップロードが保存される');
+assert(
+    pdfEntry && pdfEntry[0].kind === 'binary' && pdfEntry[0].mime === 'application/pdf' && pdfEntry[0].size === 1234,
+    'ファイル: バイナリアップロードが保存される'
+);
 assert(pdfEntry[0].content === dataUrl, 'ファイル: data URL が保存される');
-const chatHas = state.projects[state.currentProjectId].chats.some(c => c.type === 'file' && c.filename === 'report.pdf');
+const chatHas = state.projects[state.currentProjectId].chats.some(
+    (c) => c.type === 'file' && c.filename === 'report.pdf'
+);
 assert(chatHas, 'ファイル: アップロードでチャットに共有通知が入る');
 
 // 23) ファイル: 旧データ（kind なし）は text として正規化される
-const legacyFiles = { currentProjectId: 'p1', currentUser: '自分', projects: { p1: { name: 'x', tasks: [], chats: [], files: { 'old.txt': [{ version: 1, content: 'hi', author: 'a', time: '1:00' }] }, wikis: {} } } };
+const legacyFiles = {
+    currentProjectId: 'p1',
+    currentUser: '自分',
+    projects: {
+        p1: {
+            name: 'x',
+            tasks: [],
+            chats: [],
+            files: { 'old.txt': [{ version: 1, content: 'hi', author: 'a', time: '1:00' }] },
+            wikis: {}
+        }
+    }
+};
 const ctx7 = freshContext({ 'buddyhub.appstate.v1': JSON.stringify(legacyFiles) });
 ctx7.commit();
 state = savedState(ctx7);
@@ -295,12 +437,21 @@ assert(oldFile.kind === 'text' && oldFile.mime === '', 'ファイル: 旧デー�
 // 24) ファイル: テキストのダウンロードリンクは非表示、バイナリは表示
 const ctx8 = freshContext();
 ctx8.previewFile('game_config.json');
-assert(getStub('file-download-area').classList.contains('hidden') === true, 'ファイル: テキストではダウンロード領域が非表示');
-assert(getStub('file-editor-area').classList.contains('hidden') === false, 'ファイル: テキストではエディタが表示される');
+assert(
+    getStub('file-download-area').classList.contains('hidden') === true,
+    'ファイル: テキストではダウンロード領域が非表示'
+);
+assert(
+    getStub('file-editor-area').classList.contains('hidden') === false,
+    'ファイル: テキストではエディタが表示される'
+);
 ctx8.storeUploadedFile('img.png', 'data:image/png;base64,AAAA', 'image/png', 100);
 const imgKey = ctx8.fileRef('img.png');
 ctx8.previewFileRef(imgKey);
-assert(getStub('file-download-area').classList.contains('hidden') === false, 'ファイル: バイナリでダウンロード領域が表示される');
+assert(
+    getStub('file-download-area').classList.contains('hidden') === false,
+    'ファイル: バイナリでダウンロード領域が表示される'
+);
 assert(getStub('file-editor-area').classList.contains('hidden') === true, 'ファイル: バイナリではエディタが非表示');
 
 // 25) ファイル: 画像は img タグでプレビューされる
@@ -310,7 +461,10 @@ ctx9.storeUploadedFile('screenshot.png', pngUrl, 'image/png', 150);
 const pngKey = ctx9.fileRef('screenshot.png');
 ctx9.previewFileRef(pngKey);
 const viewerHtml = getStub('file-viewer-content')._html;
-assert(viewerHtml.indexOf('<img') !== -1 && viewerHtml.indexOf('src="' + pngUrl + '"') !== -1, 'ファイル: 画像が img タグで表示される');
+assert(
+    viewerHtml.indexOf('<img') !== -1 && viewerHtml.indexOf('src="' + pngUrl + '"') !== -1,
+    'ファイル: 画像が img タグで表示される'
+);
 assert(ctx9.isImageFile({ kind: 'binary', mime: 'image/jpeg' }), 'ファイル: image/jpeg を画像判定');
 assert(ctx9.isImageFile({ kind: 'binary', mime: 'image/svg+xml' }), 'ファイル: image/svg+xml を画像判定');
 assert(!ctx9.isImageFile({ kind: 'binary', mime: 'application/pdf' }), 'ファイル: PDF は画像判定しない');
@@ -322,11 +476,20 @@ ctx10.previewFile('game_config.json');
 ctx10.toggleFileDiff();
 assert(getStub('file-diff-area').classList.contains('hidden') === false, 'ファイル: 差分表示で diff 領域が開く');
 const diffHtml = getStub('file-diff-area')._html;
-assert(diffHtml.indexOf('bg-emerald-500/10') !== -1 && diffHtml.indexOf('&quot;theme&quot;: &quot;dark&quot;') !== -1, 'ファイル: 追加行がハイライトされる');
-assert(diffHtml.indexOf('bg-rose-500/10') !== -1 && diffHtml.indexOf('&quot;debug_mode&quot;: true') !== -1, 'ファイル: 削除行がハイライトされる');
+assert(
+    diffHtml.indexOf('bg-emerald-500/10') !== -1 && diffHtml.indexOf('&quot;theme&quot;: &quot;dark&quot;') !== -1,
+    'ファイル: 追加行がハイライトされる'
+);
+assert(
+    diffHtml.indexOf('bg-rose-500/10') !== -1 && diffHtml.indexOf('&quot;debug_mode&quot;: true') !== -1,
+    'ファイル: 削除行がハイライトされる'
+);
 ctx10.toggleFileDiff();
 assert(getStub('file-diff-area').classList.contains('hidden') === true, 'ファイル: 差分表示を閉じられる');
-assert(getStub('file-viewer-content').classList.contains('hidden') === false, 'ファイル: 差分を閉じると内容が再表示される');
+assert(
+    getStub('file-viewer-content').classList.contains('hidden') === false,
+    'ファイル: 差分を閉じると内容が再表示される'
+);
 
 // 27) チャット: 実ファイル添付（共有モーダルから）
 const ctx11 = freshContext();
@@ -337,8 +500,14 @@ assert(getStub('share-file-info').innerText.indexOf('design.pdf') !== -1, 'チ�
 ctx11.submitShareFile();
 state = savedState(ctx11);
 const attached = state.projects[state.currentProjectId].files['design.pdf'];
-assert(attached && attached[0].kind === 'binary' && attached[0].mime === 'application/pdf' && attached[0].size === 2048, 'チャット: 添付ファイルがファイル一覧に保存される');
-assert(state.projects[state.currentProjectId].chats.some(c => c.type === 'file' && c.filename === 'design.pdf'), 'チャット: 添付でチャットに共有通知が入る');
+assert(
+    attached && attached[0].kind === 'binary' && attached[0].mime === 'application/pdf' && attached[0].size === 2048,
+    'チャット: 添付ファイルがファイル一覧に保存される'
+);
+assert(
+    state.projects[state.currentProjectId].chats.some((c) => c.type === 'file' && c.filename === 'design.pdf'),
+    'チャット: 添付でチャットに共有通知が入る'
+);
 
 // 28) チャット: 添付なしのテキスト共有は従来どおり
 getStub('share-filename').value = 'memo.txt';
@@ -346,7 +515,10 @@ getStub('share-content').value = 'メモ内容';
 ctx11.submitShareFile();
 state = savedState(ctx11);
 const memo = state.projects[state.currentProjectId].files['memo.txt'];
-assert(memo && memo[0].kind === 'text' && memo[0].content === 'メモ内容', 'チャット: テキスト共有は text として保存される');
+assert(
+    memo && memo[0].kind === 'text' && memo[0].content === 'メモ内容',
+    'チャット: テキスト共有は text として保存される'
+);
 
 // 29) チャット: 日付区切り（今日/昨日）
 const todayISO = new Date().toISOString();
@@ -355,21 +527,46 @@ const oldISO = new Date(Date.now() - 5 * 86400000).toISOString();
 assert(ctx11.dateLabel(todayISO) === '今日', 'チャット: 今日のラベル');
 assert(ctx11.dateLabel(yesterdayISO) === '昨日', 'チャット: 昨日のラベル');
 const groups = ctx11.groupChatsByDate([
-    { id: 1, ts: oldISO }, { id: 2, ts: yesterdayISO }, { id: 3, ts: todayISO }
+    { id: 1, ts: oldISO },
+    { id: 2, ts: yesterdayISO },
+    { id: 3, ts: todayISO }
 ]);
-assert(groups.length === 3 && groups[0].label !== '今日' && groups[1].label === '昨日' && groups[2].label === '今日', 'チャット: 日付ごとにグループ化される');
+assert(
+    groups.length === 3 && groups[0].label !== '今日' && groups[1].label === '昨日' && groups[2].label === '今日',
+    'チャット: 日付ごとにグループ化される'
+);
 
 // 30) チャット: 未読カウントと既読化
 const unreadState = {
-    currentProjectId: 'p1', currentUser: '自分',
-    projects: { p1: {
-        name: 'x', tasks: [], files: {}, wikis: {},
-        chatReadUntil: Date.now() - 3600000,
-        chats: [
-            { id: 1, user: 'たろう', text: '昨日の既読', time: '18:00', type: 'text', ts: new Date(Date.now() - 86400000).toISOString() },
-            { id: 2, user: 'じろう', text: '今日の未読', time: '11:00', type: 'text', ts: new Date(Date.now() - 1800000).toISOString() }
-        ]
-    } }
+    currentProjectId: 'p1',
+    currentUser: '自分',
+    projects: {
+        p1: {
+            name: 'x',
+            tasks: [],
+            files: {},
+            wikis: {},
+            chatReadUntil: Date.now() - 3600000,
+            chats: [
+                {
+                    id: 1,
+                    user: 'たろう',
+                    text: '昨日の既読',
+                    time: '18:00',
+                    type: 'text',
+                    ts: new Date(Date.now() - 86400000).toISOString()
+                },
+                {
+                    id: 2,
+                    user: 'じろう',
+                    text: '今日の未読',
+                    time: '11:00',
+                    type: 'text',
+                    ts: new Date(Date.now() - 1800000).toISOString()
+                }
+            ]
+        }
+    }
 };
 const ctx12 = freshContext({ 'buddyhub.appstate.v1': JSON.stringify(unreadState) });
 ctx12.commit();
@@ -382,21 +579,42 @@ state = savedState(ctx12);
 assert(ctx12.getUnreadCount(state.projects.p1) === 0, 'チャット: 既読化で未読が 0 になる');
 
 // 31) チャット: タイムラインに日付セパレータと未読バーが描画される
-// init 時点の switchPage(0) で既読化されるため、それより未来のメッセージを未読として使う
+// init 時点の switchPage(0) で既読化されるため、既読基準点を過去に戻してから描画する
 const renderState = {
-    currentProjectId: 'p1', currentUser: '自分',
-    projects: { p1: {
-        name: 'x', tasks: [], files: {}, wikis: {},
-        chats: [
-            { id: 1, user: 'たろう', text: '昨日の既読', time: '18:00', type: 'text', ts: new Date(Date.now() - 86400000).toISOString() },
-            { id: 2, user: 'じろう', text: '未来の未読', time: '11:00', type: 'text', ts: new Date(Date.now() + 3600000).toISOString() }
-        ]
-    } }
+    currentProjectId: 'p1',
+    currentUser: '自分',
+    projects: {
+        p1: {
+            name: 'x',
+            tasks: [],
+            files: {},
+            wikis: {},
+            chats: [
+                {
+                    id: 1,
+                    user: 'たろう',
+                    text: '昨日の既読',
+                    time: '18:00',
+                    type: 'text',
+                    ts: new Date(Date.now() - 86400000).toISOString()
+                },
+                {
+                    id: 2,
+                    user: 'じろう',
+                    text: '今日の未読',
+                    time: '11:00',
+                    type: 'text',
+                    ts: new Date(Date.now() - 1800000).toISOString()
+                }
+            ]
+        }
+    }
 };
 const ctx13 = freshContext({ 'buddyhub.appstate.v1': JSON.stringify(renderState) });
 ctx13.commit();
 const proj13 = savedState(ctx13).projects.p1;
-ctx13.renderChats(proj13.chats);
+proj13.chatReadUntil = Date.now() - 3600000;
+ctx13.renderChats(proj13.chats, proj13);
 const tl = getStub('chat-timeline')._html;
 assert(tl.indexOf('>今日</span>') !== -1 && tl.indexOf('>昨日</span>') !== -1, 'チャット: 日付セパレータが描画される');
 assert(tl.indexOf('未読 1 件') !== -1, 'チャット: 未読バーが描画される');
