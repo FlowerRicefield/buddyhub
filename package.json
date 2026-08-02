@@ -20,5 +20,8 @@
   "homepage": "https://github.com/FlowerRicefield/buddyhub#readme",
   "devDependencies": {
     "serve": "^14.2.6"
+  },
+  "dependencies": {
+    "marked": "^18.0.7"
   }
 }

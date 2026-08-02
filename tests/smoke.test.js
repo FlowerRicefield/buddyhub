@@ -79,6 +79,8 @@ function freshContext(initialStorage) {
         console, JSON, Math, Date, Object, Array, String, RegExp, Number
     };
     vm.createContext(ctx);
+    const markedSrc = fs.readFileSync(path.join(ROOT, 'node_modules', 'marked', 'lib', 'marked.umd.js'), 'utf8');
+    vm.runInContext(markedSrc, ctx, { filename: 'marked.umd.js' });
     const allSrc = SCRIPT_ORDER.map(f => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n');
     vm.runInContext(allSrc, ctx, { filename: 'app.js' });
     ctx.window.cb(); // DOMContentLoaded を発火
@@ -170,5 +172,31 @@ ctx2.commit();
 state = savedState(ctx2);
 const legacy = state.projects.p1.tasks.find(t => t.id === 9);
 assert(legacy.desc === '' && legacy.assignee === '' && legacy.due === '' && legacy.priority === '' && Array.isArray(legacy.labels), '旧データの新フィールド正規化');
+
+// 12) Wiki Markdown 描画（marked 移行後）
+const md = '# 見出し1\n\n**太字** と `コード` を含む段落。\n\n## 見出し2\n- 項目A\n- 項目B\n\n```js\nconst x = 1;\n```\n\n[リンク](https://example.com) と [内部リンク](#page_1)';
+let html = ctx2.parseMarkdown(md);
+assert(html.indexOf('<h1 class="text-2xl font-extrabold') !== -1, 'Wiki: H1 に Tailwind クラスが付与される');
+assert(html.indexOf('<strong>太字</strong>') !== -1, 'Wiki: **太字** が strong になる');
+assert(html.indexOf('<code class="bg-slate-800 text-indigo-300') !== -1, 'Wiki: インラインコードが描画される');
+assert(html.indexOf('<li class="ml-4 list-disc') !== -1 && html.indexOf('項目A') !== -1, 'Wiki: リストが描画される');
+assert(html.indexOf('language-js') !== -1 && html.indexOf('const x = 1') !== -1, 'Wiki: フェンスコードが描画される');
+assert(html.indexOf('href="https://example.com" target="_blank"') !== -1, 'Wiki: 外部リンクに target=_blank が付く');
+const internalLink = html.match(/<a href="#page_1"[^>]*>/);
+assert(internalLink && internalLink[0].indexOf('target="_blank"') === -1, 'Wiki: 内部リンクに target が付かない');
+
+// 13) Wiki: テーブル・引用の描画
+const mdTable = '| 列1 | 列2 |\n| --- | --- |\n| A | B |\n\n> 引用です';
+html = ctx2.parseMarkdown(mdTable);
+assert(html.indexOf('<table class="w-full border-collapse') !== -1 && html.indexOf('<th') !== -1, 'Wiki: テーブルが描画される');
+assert(html.indexOf('<blockquote class="border-l-4') !== -1, 'Wiki: 引用が描画される');
+
+// 14) Wiki: raw HTML はエスケープされる（XSS 対策）
+const mdXss = '<script>alert("xss")</script>\n\n安心な本文';
+html = ctx2.parseMarkdown(mdXss);
+assert(html.indexOf('<script>') === -1 && html.indexOf('&lt;script&gt;') !== -1, 'Wiki: raw HTML がエスケープされる');
+
+// 15) Wiki: 空入力は空文字
+assert(ctx2.parseMarkdown('') === '', 'Wiki: 空入力は空文字を返す');
 
 console.log('\nすべて成功 (' + passed + ' 項目)');
