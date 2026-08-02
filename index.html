@@ -192,7 +192,13 @@
                 <div class="flex flex-col lg:flex-row gap-6 items-start pb-8">
                     <!-- ファイル一覧 -->
                     <div class="w-full lg:w-1/3 bg-slate-800/40 border border-slate-700/50 p-4 rounded-xl space-y-3 shrink-0">
-                        <h3 class="text-sm font-bold text-slate-300">リポジトリ</h3>
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-slate-300">リポジトリ</h3>
+                            <label class="cursor-pointer text-xs bg-slate-700/60 hover:bg-slate-600/80 text-slate-300 px-2.5 py-1.5 rounded transition flex items-center space-x-1" title="ファイルをアップロード">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i><span>アップロード</span>
+                                <input type="file" id="file-upload-input" class="hidden" onchange="handleFileUploadInput(this)">
+                            </label>
+                        </div>
                         <div id="repo-file-list" class="space-y-1 max-h-[30vh] lg:max-h-[60vh] overflow-y-auto pr-1"></div>
                     </div>
                     <!-- ビューア ＆ 履歴 -->
@@ -205,6 +211,11 @@
                             <div class="flex items-center space-x-2 shrink-0">
                                 <span class="text-xs text-slate-400 hidden sm:inline">履歴:</span>
                                 <select id="version-selector" onchange="switchFileVersion(this.value)" class="bg-slate-700 border border-slate-600 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none max-w-[120px]"></select>
+                                <div id="file-download-area" class="hidden">
+                                    <a id="file-download-link" href="#" download class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1.5 rounded transition flex items-center space-x-1">
+                                        <i data-lucide="download" class="w-3.5 h-3.5"></i><span>ダウンロード</span>
+                                    </a>
+                                </div>
                             </div>
                         </div>
                         <div class="bg-slate-950 border border-slate-700 rounded-lg p-3 sm:p-4 font-mono text-xs sm:text-sm text-slate-300 min-h-[200px] sm:min-h-[300px] max-h-[40vh] whitespace-pre-wrap overflow-x-auto overflow-y-auto" id="file-viewer-content">ファイルが選択されていません。</div>
