@@ -297,4 +297,17 @@ ctx8.previewFileRef(imgKey);
 assert(getStub('file-download-area').classList.contains('hidden') === false, 'ファイル: バイナリでダウンロード領域が表示される');
 assert(getStub('file-editor-area').classList.contains('hidden') === true, 'ファイル: バイナリではエディタが非表示');
 
+// 25) ファイル: 画像は img タグでプレビューされる
+const ctx9 = freshContext();
+const pngUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ';
+ctx9.storeUploadedFile('screenshot.png', pngUrl, 'image/png', 150);
+const pngKey = ctx9.fileRef('screenshot.png');
+ctx9.previewFileRef(pngKey);
+const viewerHtml = getStub('file-viewer-content')._html;
+assert(viewerHtml.indexOf('<img') !== -1 && viewerHtml.indexOf('src="' + pngUrl + '"') !== -1, 'ファイル: 画像が img タグで表示される');
+assert(ctx9.isImageFile({ kind: 'binary', mime: 'image/jpeg' }), 'ファイル: image/jpeg を画像判定');
+assert(ctx9.isImageFile({ kind: 'binary', mime: 'image/svg+xml' }), 'ファイル: image/svg+xml を画像判定');
+assert(!ctx9.isImageFile({ kind: 'binary', mime: 'application/pdf' }), 'ファイル: PDF は画像判定しない');
+assert(!ctx9.isImageFile({ kind: 'text', mime: 'image/png' }), 'ファイル: text は画像判定しない');
+
 console.log('\nすべて成功 (' + passed + ' 項目)');

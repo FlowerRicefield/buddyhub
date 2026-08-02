@@ -74,10 +74,21 @@
             const history = appState.projects[appState.currentProjectId].files[selectedFile], target = history.find(h => h.version == verNum);
             if(target) displayVersionData(target);
         }
+        function isImageFile(fileVerNode) {
+            return fileVerNode && fileVerNode.kind === 'binary' && /^image\/(png|jpe?g|gif|svg\+xml|webp|bmp|avif)$/i.test(fileVerNode.mime || '');
+        }
+
         function displayVersionData(fileVerNode) {
             document.getElementById('viewer-meta').innerText = `作成: ${fileVerNode.author} | 更新: ${fileVerNode.time}`;
             const contentEl = document.getElementById('file-viewer-content');
             if(!contentEl) return;
+            if(isImageFile(fileVerNode)) {
+                contentEl.innerHTML = `<div class="flex items-center justify-center h-full">
+                    <img src="${escapeHtml(fileVerNode.content)}" alt="${escapeHtml(selectedFile)}" class="max-w-full max-h-full rounded border border-slate-700 shadow-lg object-contain">
+                </div>`;
+                setTimeout(() => { lucide.createIcons(); }, 10);
+                return;
+            }
             if(fileVerNode.kind === 'binary') {
                 contentEl.innerHTML = `<div class="flex flex-col items-center justify-center h-full text-slate-500">
                     <i data-lucide="${/^image\//i.test(fileVerNode.mime) ? 'image' : 'file-binary'}" class="w-10 h-10 mb-3 text-slate-600"></i>
