@@ -619,4 +619,137 @@ const tl = getStub('chat-timeline')._html;
 assert(tl.indexOf('>今日</span>') !== -1 && tl.indexOf('>昨日</span>') !== -1, 'チャット: 日付セパレータが描画される');
 assert(tl.indexOf('未読 1 件') !== -1, 'チャット: 未読バーが描画される');
 
+// 32) プロジェクト: 新規作成
+const ctx14 = freshContext();
+const projCountBefore = Object.keys(savedState(ctx14).projects).length;
+ctx14.prompt = () => 'テストプロジェクト';
+ctx14.createNewProject();
+state = savedState(ctx14);
+const newProj = Object.values(state.projects).find((p) => p.name === 'テストプロジェクト');
+assert(newProj && Object.keys(state.projects).length === projCountBefore + 1, 'プロジェクト: 新規作成で追加される');
+assert(
+    state.currentProjectId === Object.keys(state.projects).find((k) => state.projects[k] === newProj),
+    'プロジェクト: 新規作成後は新しいプロジェクトが選択される'
+);
+assert(
+    newProj.wikis.page_default && newProj.wikis.page_default.title.indexOf('テストプロジェクト') !== -1,
+    'プロジェクト: 新規作成でデフォルト Wiki ができる'
+);
+
+// 33) プロジェクト: 空名は無視、切替
+ctx14.prompt = () => '';
+ctx14.createNewProject();
+state = savedState(ctx14);
+assert(Object.keys(state.projects).length === projCountBefore + 1, 'プロジェクト: 空名では追加されない');
+ctx14.switchProject('prj_beta_0984');
+state = savedState(ctx14);
+assert(state.currentProjectId === 'prj_beta_0984', 'プロジェクト: 切替で currentProjectId が変わる');
+
+// 34) タスク: 期限ラベルと期限切れ判定
+assert(ctx14.formatDueLabel('2026-08-10') === '08/10', 'タスク: formatDueLabel が MM/DD を返す');
+assert(ctx14.formatDueLabel('') === '', 'タスク: 期限なしは空文字');
+assert(ctx14.isOverdue({ due: '2000-01-01', status: 'todo' }) === true, 'タスク: 過去期限は期限切れ');
+assert(ctx14.isOverdue({ due: '2000-01-01', status: 'done' }) === false, 'タスク: 完了済みは期限切れ判定しない');
+assert(ctx14.isOverdue({ due: '', status: 'todo' }) === false, 'タスク: 期限なしは期限切れ判定しない');
+
+// 35) タスク: moveTask の境界
+ctx14.switchProject('prj_alpha_7721');
+const tTodo = savedState(ctx14).projects.prj_alpha_7721.tasks.find((t) => t.id === 1);
+ctx14.moveTask(tTodo.id, 'prev');
+state = savedState(ctx14);
+assert(
+    state.projects.prj_alpha_7721.tasks.find((t) => t.id === 1).status === 'todo',
+    'タスク: todo で prev は移動しない'
+);
+ctx14.moveTask(tTodo.id, 'next');
+state = savedState(ctx14);
+assert(
+    state.projects.prj_alpha_7721.tasks.find((t) => t.id === 1).status === 'progress',
+    'タスク: next で progress に移動'
+);
+const tDone = savedState(ctx14).projects.prj_alpha_7721.tasks.find((t) => t.id === 3);
+ctx14.moveTask(tDone.id, 'next');
+state = savedState(ctx14);
+assert(
+    state.projects.prj_alpha_7721.tasks.find((t) => t.id === 3).status === 'done',
+    'タスク: done で next は移動しない'
+);
+
+// 36) タスク: 削除
+const tDel = savedState(ctx14).projects.prj_alpha_7721.tasks.find((t) => t.id === 2);
+ctx14.deleteTask(tDel.id);
+state = savedState(ctx14);
+assert(!state.projects.prj_alpha_7721.tasks.some((t) => t.id === tDel.id), 'タスク: deleteTask で削除される');
+
+// 37) ファイル: formatSize の境界
+assert(ctx14.formatSize(0) === '', 'ファイル: formatSize(0) は空文字');
+assert(ctx14.formatSize(500) === '500 B', 'ファイル: formatSize(500) は B');
+assert(ctx14.formatSize(2048) === '2.0 KB', 'ファイル: formatSize(2048) は KB');
+assert(ctx14.formatSize(5 * 1024 * 1024) === '5.0 MB', 'ファイル: formatSize(5MB) は MB');
+
+// 38) ファイル: commitFileUpdate で履歴が増える
+ctx14.switchProject('prj_alpha_7721');
+ctx14.previewFile('game_config.json');
+const verBefore = savedState(ctx14).projects.prj_alpha_7721.files['game_config.json'].length;
+getStub('file-edit-textarea').value = '{"debug_mode": false}';
+ctx14.event = { currentTarget: getStub('file-commit-btn') };
+ctx14.commitFileUpdate();
+state = savedState(ctx14);
+const cfgHistory = state.projects.prj_alpha_7721.files['game_config.json'];
+assert(cfgHistory.length === verBefore + 1, 'ファイル: commitFileUpdate でバージョンが増える');
+assert(
+    cfgHistory[cfgHistory.length - 1].content === '{"debug_mode": false}',
+    'ファイル: 新バージョンに内容が保存される'
+);
+
+// 39) ファイル: switchFileVersion で旧バージョンへ戻る
+ctx14.switchFileVersion(1);
+const v1Html = getStub('file-viewer-content')._html;
+assert(
+    v1Html.indexOf('&quot;debug_mode&quot;') !== -1 && v1Html.indexOf('>true</span>') !== -1,
+    'ファイル: switchFileVersion で v1 の内容が表示される'
+);
+ctx14.switchFileVersion(99);
+const afterInvalid = getStub('file-viewer-content')._html;
+assert(afterInvalid === v1Html, 'ファイル: 存在しないバージョンは無視される');
+
+// 40) Wiki: H3 見出し・番号付きリスト・画像の描画
+const mdMore = '### H3\n\n1. 一\n2. 二\n\n![altテキスト](https://example.com/img.png)';
+html = ctx14.parseMarkdown(mdMore);
+assert(html.indexOf('<h3 class="text-lg font-bold') !== -1, 'Wiki: H3 に Tailwind クラスが付与される');
+assert(
+    html.indexOf('<ol class="mb-4">') !== -1 && html.indexOf('list-decimal') !== -1,
+    'Wiki: 番号付きリストが描画される'
+);
+assert(html.indexOf('<img src="https://example.com/img.png" alt="altテキスト"') !== -1, 'Wiki: 画像が描画される');
+
+// 41) Wiki: リンクの title・mailto・エスケープ
+const mdLinks = '[タイトル付き](https://example.com "タイトル") と [メール](mailto:a@b.co)';
+html = ctx14.parseMarkdown(mdLinks);
+assert(html.indexOf('title="タイトル"') !== -1, 'Wiki: リンクに title 属性が付く');
+assert(html.indexOf('href="mailto:a@b.co" target="_blank"') !== -1, 'Wiki: mailto リンクに target=_blank が付く');
+
+// 42) チャット: 空入力は送信しない
+const ctx15 = freshContext();
+getStub('chat-input').value = '   ';
+ctx15.sendChatMessage();
+state = savedState(ctx15);
+assert(state.projects[state.currentProjectId].chats.length === 3, 'チャット: 空入力では送信されない');
+
+// 43) Wiki: 空のページリスト表示
+const emptyWikiState = {
+    currentProjectId: 'p1',
+    currentUser: '自分',
+    projects: { p1: { name: 'x', tasks: [], chats: [], files: {}, wikis: {} } }
+};
+const ctx16 = freshContext({ 'buddyhub.appstate.v1': JSON.stringify(emptyWikiState) });
+ctx16.renderWikiList({});
+assert(getStub('wiki-page-list')._html.indexOf('ページがありません') !== -1, 'Wiki: 空リストにメッセージが表示される');
+
+// 44) escapeHtml の引用符
+assert(
+    ctx16.escapeHtml(`"quoted" & 'apos' <tag>`) === '&quot;quoted&quot; &amp; &#039;apos&#039; &lt;tag&gt;',
+    'escapeHtml: 引用符・アンド・タグがエスケープされる'
+);
+
 console.log('\nすべて成功 (' + passed + ' 項目)');
