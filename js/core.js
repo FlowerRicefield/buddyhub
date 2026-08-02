@@ -35,8 +35,9 @@
 
             renderPageTabsUI();
 
-            // チャットタブの場合は最下部へスクロール
+            // チャットタブの場合は最下部へスクロール＆既読化
             if (tabId === 'chat') {
+                if(appState.projects[appState.currentProjectId]) markChatRead(appState.projects[appState.currentProjectId]);
                 setTimeout(() => {
                     const timeline = document.getElementById('chat-timeline');
                     if (timeline) timeline.scrollTop = timeline.scrollHeight;
@@ -80,9 +81,9 @@
                 { id: 3, title: "ティッシュを引くアニメーションの実装", status: "done", priority: "low", assignee: "自分", due: "", labels: [] }
             ];
             p1.chats = [
-                { id: 101, user: "たろう", text: "お疲れ様です！例のゲームのモック動くようになりました！", time: "18:24", type: "text" },
-                { id: 102, user: "じろう", text: "修正した設定ファイルを共有しておきます。", time: "18:40", type: "file", filename: "game_config.json" },
-                { id: 103, user: "たろう", text: "ありがとうございます！Wikiの方にも環境構築の手順をまとめておきました。", time: "19:05", type: "text" }
+                { id: 101, user: "たろう", text: "お疲れ様です！例のゲームのモック動くようになりました！", time: "18:24", type: "text", ts: new Date(Date.now() - 2 * 86400000).toISOString() },
+                { id: 102, user: "じろう", text: "修正した設定ファイルを共有しておきます。", time: "18:40", type: "file", filename: "game_config.json", ts: new Date(Date.now() - 86400000).toISOString() },
+                { id: 103, user: "たろう", text: "ありがとうございます！Wikiの方にも環境構築の手順をまとめておきました。", time: "19:05", type: "text", ts: new Date().toISOString() }
             ];
             p1.files["game_config.json"] = [
                 { version: 1, content: '{\n  "debug_mode": true,\n  "player_speed": 4.5\n}', author: "じろう", time: "18:40", kind: 'text' },
@@ -135,7 +136,12 @@
                     if (!Array.isArray(t.labels)) t.labels = [];
                 });
                 if (!Array.isArray(p.chats)) p.chats = [];
-                else p.chats.forEach(c => { if (typeof c.time !== 'string') c.time = ''; });
+                else p.chats.forEach(c => {
+                    if (!c || typeof c !== 'object') return;
+                    if (typeof c.time !== 'string') c.time = '';
+                    if (typeof c.ts !== 'string') c.ts = new Date().toISOString();
+                });
+                if (typeof p.chatReadUntil !== 'number') p.chatReadUntil = Date.now();
                 if (!p.files || typeof p.files !== 'object') p.files = {};
                 else Object.values(p.files).forEach(history => {
                     if (!Array.isArray(history)) return;
