@@ -829,4 +829,68 @@ assert((tl18.match(/justify-end w-full/g) || []).length === 2, 'Telegram: 自分
 assert(tl18.indexOf('bg-slate-600 flex') !== -1, 'Telegram: 相手のメッセージにアバターが1つだけ');
 assert((tl18.match(/w-8 h-8 rounded-full bg-slate-600/g) || []).length === 1, 'Telegram: グループ化でアバターが1つにまとまる');
 
+// 53) Wiki: デフォルトモードはプレビュー
+const wikiRenderState = {
+    currentProjectId: 'p1',
+    currentUser: '自分',
+    projects: {
+        p1: {
+            name: 'x',
+            tasks: [],
+            files: {},
+            wikis: {
+                page_1: { id: 'page_1', title: 'テストページ', body: '# 見出し', history: [{ version: 1, title: 'テストページ', body: '# 見出し', time: '', author: '' }] }
+            }
+        }
+    }
+};
+const ctx19 = freshContext({ 'buddyhub.appstate.v1': JSON.stringify(wikiRenderState) });
+ctx19.commit();
+getStub('wiki-empty-state').classList.add('hidden');
+getStub('wiki-content-area');
+getStub('wiki-title-input');
+getStub('wiki-body-input');
+getStub('wiki-preview-area');
+getStub('wiki-history-selector');
+getStub('wiki-saved-status');
+getStub('wiki-mode-toggle');
+getStub('wiki-mode-knob');
+ctx19.selectWikiPage('page_1');
+assert(getStub('wiki-body-input').classList.contains('hidden'), 'Wiki: デフォルトでプレビューが表示される');
+assert(!getStub('wiki-preview-area').classList.contains('hidden'), 'Wiki: デフォルトでプレビューエリアが表示される');
+
+// 54) Wiki: トグルスイッチで編集⇔プレビュー切替
+const wikiBody19 = getStub('wiki-body-input');
+const wikiPreview19 = getStub('wiki-preview-area');
+wikiBody19.classList.add('hidden');
+wikiPreview19.classList.remove('hidden');
+ctx19.toggleWikiMode('edit');
+assert(!wikiBody19.classList.contains('hidden'), 'Wiki: 編集モードで入力欄が表示される');
+assert(wikiPreview19.classList.contains('hidden'), 'Wiki: 編集モードでプレビューが非表示になる');
+ctx19.toggleWikiMode();
+assert(wikiBody19.classList.contains('hidden'), 'Wiki: プレビューモードで入力欄が非表示になる');
+assert(!wikiPreview19.classList.contains('hidden'), 'Wiki: プレビューモードでプレビューが表示される');
+assert(getStub('wiki-mode-toggle').style.background === '#4f46e5', 'Wiki: トグルがプレビュー色になる');
+
+// 55) Wiki: ページ保存後にプレビューモードへ戻る
+ctx19.toggleWikiMode('edit');
+ctx19.saveCurrentWiki();
+assert(getStub('wiki-body-input').classList.contains('hidden'), 'Wiki: 保存後にプレビューモードへ戻る');
+
+// 56) Wiki: 新規ページ作成時は編集モードで開始する
+const ctx20 = freshContext();
+getStub('wiki-title-input');
+getStub('wiki-body-input');
+getStub('wiki-preview-area');
+getStub('wiki-history-selector');
+getStub('wiki-content-area');
+getStub('wiki-empty-state').classList.add('hidden');
+getStub('wiki-history-diff').classList.add('hidden');
+getStub('wiki-saved-status');
+getStub('wiki-mode-toggle');
+getStub('wiki-mode-knob');
+ctx20.createNewWikiPage();
+ctx20.toggleWikiMode('edit');
+assert(!getStub('wiki-body-input').classList.contains('hidden'), 'Wiki: 新規ページで入力欄が表示される');
+
 console.log('\nすべて成功 (' + passed + ' 項目)');

@@ -52,6 +52,7 @@ function selectWikiPage(id) {
     setWikiStatus(true);
     updateWikiPreview();
     renderWikiHistory(page);
+    toggleWikiMode(wikiMode);
     if (window.innerWidth < 768 && area) area.scrollIntoView({ behavior: 'smooth' });
 }
 function saveCurrentWiki() {
@@ -74,6 +75,7 @@ function saveCurrentWiki() {
     updateWikiPreview();
     renderWikiList(proj.wikis);
     renderWikiHistory(page);
+    toggleWikiMode('preview');
 }
 function renderWikiHistory(page) {
     const selector = document.getElementById('wiki-history-selector');
@@ -184,28 +186,31 @@ function setWikiStatus(isSaved) {
     }, 10);
 }
 function toggleWikiMode(mode) {
+    if (!mode) mode = wikiMode === 'edit' ? 'preview' : 'edit';
     wikiMode = mode;
     const editArea = document.getElementById('wiki-body-input'),
         previewArea = document.getElementById('wiki-preview-area');
-    const tabEdit = document.getElementById('tab-wiki-edit'),
-        tabPreview = document.getElementById('tab-wiki-preview');
-    if (!editArea || !previewArea || !tabEdit || !tabPreview) return;
+    const toggleBtn = document.getElementById('wiki-mode-toggle'),
+        knob = document.getElementById('wiki-mode-knob');
+    if (!editArea || !previewArea) return;
     if (mode === 'edit') {
         editArea.classList.remove('hidden');
         previewArea.classList.add('hidden');
-        tabEdit.className =
-            'px-3 py-1 text-xs font-medium text-indigo-400 border-b-2 border-indigo-500 bg-slate-700/30 rounded-t';
-        tabPreview.className =
-            'px-3 py-1 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent';
+        if (toggleBtn) toggleBtn.style.background = '#334155';
+        if (knob) {
+            knob.style.left = '3px';
+            knob.style.transition = 'all 0.2s';
+        }
         editArea.focus();
     } else {
         updateWikiPreview();
         editArea.classList.add('hidden');
         previewArea.classList.remove('hidden');
-        tabEdit.className =
-            'px-3 py-1 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent';
-        tabPreview.className =
-            'px-3 py-1 text-xs font-medium text-indigo-400 border-b-2 border-indigo-500 bg-slate-700/30 rounded-t';
+        if (toggleBtn) toggleBtn.style.background = '#4f46e5';
+        if (knob) {
+            knob.style.left = '25px';
+            knob.style.transition = 'all 0.2s';
+        }
     }
 }
 function updateWikiPreview() {

@@ -332,7 +332,7 @@ function diffLines(oldText, newText) {
 let selectedFile = null;
 let selectedWikiId = null;
 let isSidebarOpen = false;
-let wikiMode = 'edit';
+let wikiMode = 'preview';
 let fileDiffMode = false;
 
 // --- タスクの編集・フィルタ・ドラッグ&ドロップ状態 ---
