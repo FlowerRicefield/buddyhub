@@ -114,7 +114,8 @@ function freshContext(initialStorage) {
     const ctx = {
         window: {
             innerWidth: 1024,
-            navigator: { platform: 'Linux' },
+            ontouchstart: null,
+            navigator: { platform: 'Linux', maxTouchPoints: 1 },
             addEventListener(evt, cb) {
                 if (evt === 'DOMContentLoaded') this.cb = cb;
             }
@@ -751,5 +752,45 @@ assert(
     ctx16.escapeHtml(`"quoted" & 'apos' <tag>`) === '&quot;quoted&quot; &amp; &#039;apos&#039; &lt;tag&gt;',
     'escapeHtml: 引用符・アンド・タグがエスケープされる'
 );
+
+// 45) スワイプ: 左スワイプで次のタブへ
+const ctx17 = freshContext();
+ctx17.window.innerWidth = 500;
+ctx17.switchPage(0);
+ctx17.handleTouchStart({ touches: [{ clientX: 300, clientY: 100 }] });
+ctx17.handleTouchEnd({ changedTouches: [{ clientX: 100, clientY: 110 }], target: getStub('main-content') });
+assert(getStub('page-tabs')._html.indexOf('switchPage(1)') !== -1, 'スワイプ: 左スワイプで次のタブへ');
+assert(
+    getStub('page-tabs')._html.match(/switchPage\(1\)[^>]*class="[^"]*bg-slate-700 text-indigo-300/),
+    'スワイプ: 左スワイプでタスクタブがアクティブになる'
+);
+
+// 46) スワイプ: 右スワイプで前のタブへ
+ctx17.handleTouchStart({ touches: [{ clientX: 100, clientY: 100 }] });
+ctx17.handleTouchEnd({ changedTouches: [{ clientX: 300, clientY: 120 }], target: getStub('main-content') });
+assert(getStub('page-tabs')._html.indexOf('switchPage(0)') !== -1, 'スワイプ: 右スワイプで前のタブへ');
+
+// 47) スワイプ: 縦スワイプ・短い移動は無視
+ctx17.switchPage(1);
+const tabsBefore = getStub('page-tabs')._html;
+ctx17.handleTouchStart({ touches: [{ clientX: 150, clientY: 100 }] });
+ctx17.handleTouchEnd({ changedTouches: [{ clientX: 160, clientY: 250 }], target: getStub('main-content') });
+assert(getStub('page-tabs')._html === tabsBefore, 'スワイプ: 縦スワイプでは切替しない');
+ctx17.handleTouchStart({ touches: [{ clientX: 150, clientY: 100 }] });
+ctx17.handleTouchEnd({ changedTouches: [{ clientX: 180, clientY: 110 }], target: getStub('main-content') });
+assert(getStub('page-tabs')._html === tabsBefore, 'スワイプ: 移動量が小さければ切替しない');
+
+// 48) スワイプ: 横スクロール領域内では切替しない
+const scrollArea = getStub('main-content');
+scrollArea.classList.add('overflow-x-auto');
+ctx17.handleTouchStart({ touches: [{ clientX: 300, clientY: 100 }] });
+ctx17.handleTouchEnd({ changedTouches: [{ clientX: 100, clientY: 110 }], target: scrollArea });
+assert(getStub('page-tabs')._html === tabsBefore, 'スワイプ: 横スクロール領域では切替しない');
+
+// 49) スワイプ: デスクトップ幅では無効
+ctx17.window.innerWidth = 1024;
+ctx17.handleTouchStart({ touches: [{ clientX: 300, clientY: 100 }] });
+ctx17.handleTouchEnd({ changedTouches: [{ clientX: 100, clientY: 110 }], target: getStub('main-content') });
+assert(getStub('page-tabs')._html === tabsBefore, 'スワイプ: デスクトップ幅では切替しない');
 
 console.log('\nすべて成功 (' + passed + ' 項目)');
