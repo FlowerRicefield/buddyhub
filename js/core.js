@@ -89,8 +89,8 @@
                 { version: 2, content: '{\n  "debug_mode": false,\n  "player_speed": 5.0,\n  "theme": "dark"\n}', author: "自分", time: "20:15" }
             ];
             p1.wikis = {
-                "page_1": { id: "page_1", title: "開発環境セットアップ手順", body: "# 開発環境\n\nフロントエンドの構築手順です。\n\n## 必要なツール\n- Node.js v20系\n- VSCode\n\n## 起動コマンド\n```bash\nnpm install\nnpm run dev\n```\n\n環境変数は `.env.local` にコピーして使ってください。" },
-                "page_2": { id: "page_2", title: "Gitブランチ運用ルール", body: "# Git運用\n\n基本はGitHub Flowを採用します。\n\n- `main`: 常にデプロイ可能な状態\n- `feature/xxx`: 機能開発\n- `fix/xxx`: バグ修正\n\nPRは最低1名のApproveが必要です。" }
+                "page_1": { id: "page_1", title: "開発環境セットアップ手順", body: "# 開発環境\n\nフロントエンドの構築手順です。\n\n## 必要なツール\n- Node.js v20系\n- VSCode\n\n## 起動コマンド\n```bash\nnpm install\nnpm run dev\n```\n\n環境変数は `.env.local` にコピーして使ってください。", history: [{ version: 1, title: "開発環境セットアップ手順", body: "# 開発環境\n\nフロントエンドの構築手順です。\n\n## 必要なツール\n- Node.js v20系\n- VSCode\n\n## 起動コマンド\n```bash\nnpm install\nnpm run dev\n```\n\n環境変数は `.env.local` にコピーして使ってください。", time: "09:00", author: "たろう" }] },
+                "page_2": { id: "page_2", title: "Gitブランチ運用ルール", body: "# Git運用\n\n基本はGitHub Flowを採用します。\n\n- `main`: 常にデプロイ可能な状態\n- `feature/xxx`: 機能開発\n- `fix/xxx`: バグ修正\n\nPRは最低1名のApproveが必要です。", history: [{ version: 1, title: "Gitブランチ運用ルール", body: "# Git運用\n\n基本はGitHub Flowを採用します。\n\n- `main`: 常にデプロイ可能な状態\n- `feature/xxx`: 機能開発\n- `fix/xxx`: バグ修正\n\nPRは最低1名のApproveが必要です。", time: "10:00", author: "じろう" }] }
             };
         }
 
@@ -135,8 +135,17 @@
                     if (!Array.isArray(t.labels)) t.labels = [];
                 });
                 if (!Array.isArray(p.chats)) p.chats = [];
+                else p.chats.forEach(c => { if (typeof c.time !== 'string') c.time = ''; });
                 if (!p.files || typeof p.files !== 'object') p.files = {};
                 if (!p.wikis || typeof p.wikis !== 'object') p.wikis = {};
+                else Object.values(p.wikis).forEach(w => {
+                    if (!w || typeof w !== 'object') return;
+                    if (typeof w.title !== 'string') w.title = '';
+                    if (typeof w.body !== 'string') w.body = '';
+                    if (!Array.isArray(w.history) || w.history.length === 0) {
+                        w.history = [{ version: 1, title: w.title, body: w.body, time: '', author: '' }];
+                    }
+                });
             });
             if (!saved.currentProjectId || !saved.projects[saved.currentProjectId]) {
                 saved.currentProjectId = Object.keys(saved.projects)[0] || null;
@@ -159,6 +168,30 @@
             return key;
         }
         function previewFileRef(key) { const name = fileRefRegistry.get(key); if (name) previewFile(name); }
+
+        // --- テキスト差分ユーティリティ（Wiki 履歴・ファイルバージョン共通） ---
+        // 行単位の LCS ベース diff。各要素は { type: 'same'|'add'|'del', text }
+        function diffLines(oldText, newText) {
+            const a = (oldText === '' || oldText == null) ? [] : oldText.split('\n');
+            const b = (newText === '' || newText == null) ? [] : newText.split('\n');
+            const n = a.length, m = b.length;
+            const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+            for (let i = n - 1; i >= 0; i--) {
+                for (let j = m - 1; j >= 0; j--) {
+                    dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+                }
+            }
+            const result = [];
+            let i = 0, j = 0;
+            while (i < n && j < m) {
+                if (a[i] === b[j]) { result.push({ type: 'same', text: a[i] }); i++; j++; }
+                else if (dp[i + 1][j] >= dp[i][j + 1]) { result.push({ type: 'del', text: a[i] }); i++; }
+                else { result.push({ type: 'add', text: b[j] }); j++; }
+            }
+            while (i < n) { result.push({ type: 'del', text: a[i] }); i++; }
+            while (j < m) { result.push({ type: 'add', text: b[j] }); j++; }
+            return result;
+        }
 
         // --- 初期化 ---
         let selectedFile = null;

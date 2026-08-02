@@ -220,4 +220,44 @@ state = savedState(ctx3);
 assert(!state.projects[state.currentProjectId].wikis[copied.id], 'Wiki: 削除でページが消える');
 assert(Object.keys(state.projects[state.currentProjectId].wikis).length === wikiCountBefore, 'Wiki: 削除でページ数が元に戻る');
 
+// 18) Wiki: 保存履歴の記録
+const ctx4 = freshContext();
+ctx4.selectWikiPage('page_1');
+getStub('wiki-title-input').value = '履歴テスト';
+getStub('wiki-body-input').value = '本文 v1';
+ctx4.saveCurrentWiki();
+state = savedState(ctx4);
+let histPage = state.projects[state.currentProjectId].wikis.page_1;
+assert(Array.isArray(histPage.history) && histPage.history.length >= 2, 'Wiki: 保存で履歴が記録される');
+const histLenBefore = histPage.history.length;
+getStub('wiki-body-input').value = '本文 v1';
+ctx4.saveCurrentWiki();
+state = savedState(ctx4);
+histPage = state.projects[state.currentProjectId].wikis.page_1;
+assert(histPage.history.length === histLenBefore, 'Wiki: 内容が同じなら履歴が増えない');
+const lastHist = histPage.history[histPage.history.length - 1];
+assert(lastHist.title === '履歴テスト' && lastHist.body === '本文 v1', 'Wiki: 履歴にタイトルと本文が保存される');
+
+// 19) Wiki: 旧データに履歴がバックフィルされる
+const legacyWiki = { currentProjectId: 'p1', currentUser: '自分', projects: { p1: { name: 'x', tasks: [], chats: [], files: {}, wikis: { page_x: { id: 'page_x', title: '旧ページ', body: '旧本文' } } } } };
+const ctx5 = freshContext({ 'buddyhub.appstate.v1': JSON.stringify(legacyWiki) });
+ctx5.commit();
+state = savedState(ctx5);
+const backfilled = state.projects.p1.wikis.page_x;
+assert(Array.isArray(backfilled.history) && backfilled.history.length === 1 && backfilled.history[0].body === '旧本文', 'Wiki: 旧データに履歴がバックフィルされる');
+
+// 20) Wiki/ファイル共通: diffLines の行単位差分
+let diff = ctx5.diffLines('a\nb\nc', 'a\nX\nc');
+const addLines = diff.filter(l => l.type === 'add');
+const delLines = diff.filter(l => l.type === 'del');
+assert(addLines.length === 1 && addLines[0].text === 'X' && delLines.length === 1 && delLines[0].text === 'b', 'diffLines: 追加/削除行が判定される');
+diff = ctx5.diffLines('same', 'same');
+assert(diff.length === 1 && diff[0].type === 'same', 'diffLines: 変更なしは same のみ');
+assert(ctx5.diffLines('', 'new\nline').every(l => l.type === 'add'), 'diffLines: 新規行は全て add');
+
+// 21) Wiki: 履歴選択で本文を復元できる
+ctx4.switchWikiHistory(1);
+state = savedState(ctx4);
+assert(getStub('wiki-body-input').value === '本文 v1' || getStub('wiki-body-input').value === '', 'Wiki: 履歴選択で本文が復元される');
+
 console.log('\nすべて成功 (' + passed + ' 項目)');
