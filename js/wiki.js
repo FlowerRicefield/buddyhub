@@ -32,6 +32,27 @@
             page.title = document.getElementById('wiki-title-input').value; page.body = document.getElementById('wiki-body-input').value;
             commit(); setWikiStatus(true); updateWikiPreview(); renderWikiList(appState.projects[appState.currentProjectId].wikis);
         }
+        function duplicateWikiPage() {
+            if(!selectedWikiId) return;
+            saveCurrentWiki();
+            const proj = appState.projects[appState.currentProjectId];
+            const src = proj.wikis[selectedWikiId];
+            const id = "page_" + Date.now();
+            proj.wikis[id] = { id, title: (src.title || '無題のページ') + ' (コピー)', body: src.body };
+            commit(); selectWikiPage(id); renderWikiList(proj.wikis);
+        }
+        function deleteWikiPage() {
+            if(!selectedWikiId) return;
+            const proj = appState.projects[appState.currentProjectId];
+            const page = proj.wikis[selectedWikiId];
+            if(!confirm(`ページ「${page.title || '無題のページ'}」を削除しますか？`)) return;
+            delete proj.wikis[selectedWikiId];
+            selectedWikiId = null;
+            const empty = document.getElementById('wiki-empty-state'), area = document.getElementById('wiki-content-area');
+            if(empty) empty.classList.remove('hidden');
+            if(area) { area.classList.add('hidden'); area.classList.remove('flex'); }
+            commit(); renderWikiList(proj.wikis);
+        }
         function setWikiStatus(isSaved) {
             const statusEl = document.getElementById('wiki-saved-status'); if(!statusEl) return;
             if(isSaved) statusEl.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5 text-emerald-400"></i> <span class="hidden sm:inline text-slate-400">保存済み</span>`;
