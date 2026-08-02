@@ -45,16 +45,44 @@
         }
 
         function openShareModal() { document.getElementById('modal-share').classList.remove('hidden'); }
-        function closeShareModal() { document.getElementById('modal-share').classList.add('hidden'); }
+        function closeShareModal() {
+            document.getElementById('modal-share').classList.add('hidden');
+            const info = document.getElementById('share-file-info');
+            if(info) info.innerText = '未選択';
+            selectedShareFile = null;
+            const input = document.getElementById('share-file-input');
+            if(input) input.value = '';
+        }
+        let selectedShareFile = null;
+        function onShareFileSelected(input) {
+            const file = input && input.files && input.files[0];
+            if(!file) return;
+            selectedShareFile = file;
+            const info = document.getElementById('share-file-info');
+            if(info) info.innerText = file.name + ' (' + (file.size ? formatSize(file.size) : '0 B') + ')';
+            const nameInput = document.getElementById('share-filename');
+            if(nameInput) nameInput.value = file.name;
+        }
         function submitShareFile() {
             const fileInput = document.getElementById('share-filename'), contentInput = document.getElementById('share-content');
             const filename = fileInput.value.trim(), content = contentInput.value;
+            if(selectedShareFile) {
+                if(!filename) return;
+                const reader = new FileReader();
+                const targetName = filename;
+                reader.onload = function(e) {
+                    storeUploadedFile(targetName, e.target.result, selectedShareFile.type || '', selectedShareFile.size || 0);
+                    fileInput.value = ''; contentInput.value = ''; closeShareModal();
+                };
+                reader.readAsDataURL(selectedShareFile);
+                return;
+            }
             if(!filename || !content.trim()) return;
             const proj = appState.projects[appState.currentProjectId];
             const timestamp = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
             if (!proj.files[filename]) proj.files[filename] = [];
             const nextVersion = proj.files[filename].length + 1;
-            proj.files[filename].push({ version: nextVersion, content, author: appState.currentUser, time: timestamp });
+            proj.files[filename].push({ version: nextVersion, content, author: appState.currentUser, time: timestamp, kind: 'text' });
             proj.chats.push({ id: Date.now(), user: appState.currentUser, time: timestamp, type: "file", filename });
             fileInput.value = ''; contentInput.value = ''; closeShareModal(); commit(); updateUI();
         }

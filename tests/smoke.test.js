@@ -84,7 +84,12 @@ function freshContext(initialStorage) {
         lucide: { createIcons() {} },
         setTimeout: () => 0,
         alert: () => {}, confirm: () => true, prompt: () => null,
-        console, JSON, Math, Date, Object, Array, String, RegExp, Number
+        FileReader: class {
+            readAsDataURL(file) {
+                this.onload({ target: { result: 'data:application/octet-stream;base64,' + btoa(file.name) } });
+            }
+        },
+        console, JSON, Math, Date, Object, Array, String, RegExp, Number, btoa: (s) => Buffer.from(s).toString('base64')
     };
     vm.createContext(ctx);
     const markedSrc = fs.readFileSync(path.join(ROOT, 'node_modules', 'marked', 'lib', 'marked.umd.js'), 'utf8');
@@ -322,5 +327,25 @@ assert(diffHtml.indexOf('bg-rose-500/10') !== -1 && diffHtml.indexOf('&quot;debu
 ctx10.toggleFileDiff();
 assert(getStub('file-diff-area').classList.contains('hidden') === true, 'ファイル: 差分表示を閉じられる');
 assert(getStub('file-viewer-content').classList.contains('hidden') === false, 'ファイル: 差分を閉じると内容が再表示される');
+
+// 27) チャット: 実ファイル添付（共有モーダルから）
+const ctx11 = freshContext();
+const fakeFile = { name: 'design.pdf', size: 2048, type: 'application/pdf' };
+ctx11.onShareFileSelected({ files: [fakeFile] });
+assert(getStub('share-filename').value === 'design.pdf', 'チャット: ファイル選択でファイル名欄が埋まる');
+assert(getStub('share-file-info').innerText.indexOf('design.pdf') !== -1, 'チャット: 選択ファイル情報が表示される');
+ctx11.submitShareFile();
+state = savedState(ctx11);
+const attached = state.projects[state.currentProjectId].files['design.pdf'];
+assert(attached && attached[0].kind === 'binary' && attached[0].mime === 'application/pdf' && attached[0].size === 2048, 'チャット: 添付ファイルがファイル一覧に保存される');
+assert(state.projects[state.currentProjectId].chats.some(c => c.type === 'file' && c.filename === 'design.pdf'), 'チャット: 添付でチャットに共有通知が入る');
+
+// 28) チャット: 添付なしのテキスト共有は従来どおり
+getStub('share-filename').value = 'memo.txt';
+getStub('share-content').value = 'メモ内容';
+ctx11.submitShareFile();
+state = savedState(ctx11);
+const memo = state.projects[state.currentProjectId].files['memo.txt'];
+assert(memo && memo[0].kind === 'text' && memo[0].content === 'メモ内容', 'チャット: テキスト共有は text として保存される');
 
 console.log('\nすべて成功 (' + passed + ' 項目)');
