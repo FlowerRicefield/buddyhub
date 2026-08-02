@@ -32,6 +32,7 @@ const appGlobals = {
     taskSearchQuery: 'writable',
     taskPriorityFilter: 'writable',
     dragTaskId: 'writable',
+    taskEditMode: 'writable',
     // projects.js
     renderSidebarProjectList: 'readonly',
     createNewProject: 'readonly',
@@ -53,6 +54,9 @@ const appGlobals = {
     clearColumnHighlights: 'readonly',
     formatDueLabel: 'readonly',
     isOverdue: 'readonly',
+    toggleTaskMode: 'readonly',
+    openTaskPreview: 'readonly',
+    closeTaskPreview: 'readonly',
     // chat.js
     sendChatMessage: 'readonly',
     renderChats: 'readonly',

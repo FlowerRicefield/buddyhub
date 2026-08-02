@@ -340,6 +340,7 @@ let editingTaskId = null;
 let taskSearchQuery = '';
 let taskPriorityFilter = '';
 let dragTaskId = null;
+let taskEditMode = false;
 
 // --- スワイプ（タブ切替）状態 ---
 const SWIPE_THRESHOLD = 60;
