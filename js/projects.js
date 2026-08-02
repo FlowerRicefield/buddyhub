@@ -75,7 +75,8 @@
             appState.currentProjectId = id;
             
             appState.projects[id].wikis["page_default"] = {
-                id: "page_default", title: "Welcome to " + name, body: "# 新しいプロジェクトへようこそ！\n\nここにプロジェクトの概要などを記載できます。"
+                id: "page_default", title: "Welcome to " + name, body: "# 新しいプロジェクトへようこそ！\n\nここにプロジェクトの概要などを記載できます。",
+                history: [{ version: 1, title: "Welcome to " + name, body: "# 新しいプロジェクトへようこそ！\n\nここにプロジェクトの概要などを記載できます。", time: "", author: appState.currentUser }]
             };
 
             renderSidebarProjectList();

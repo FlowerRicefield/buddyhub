@@ -13,7 +13,7 @@
         }
         function createNewWikiPage() {
             const id = "page_" + Date.now();
-            appState.projects[appState.currentProjectId].wikis[id] = { id, title: "", body: "" };
+            appState.projects[appState.currentProjectId].wikis[id] = { id, title: "", body: "", history: [{ version: 1, title: "", body: "", time: "", author: "" }] };
             updateUI(); selectWikiPage(id);
             setTimeout(() => { const t = document.getElementById('wiki-title-input'); if(t) t.focus(); toggleWikiMode('edit'); }, 50);
         }
@@ -23,14 +23,71 @@
             if(empty) empty.classList.add('hidden'); if(area) { area.classList.remove('hidden'); area.classList.add('flex'); }
             const page = appState.projects[appState.currentProjectId].wikis[id];
             document.getElementById('wiki-title-input').value = page.title; document.getElementById('wiki-body-input').value = page.body;
-            setWikiStatus(true); updateWikiPreview();
+            setWikiStatus(true); updateWikiPreview(); renderWikiHistory(page);
             if (window.innerWidth < 768 && area) area.scrollIntoView({ behavior: 'smooth' });
         }
         function saveCurrentWiki() {
             if(!selectedWikiId) return;
+            const proj = appState.projects[appState.currentProjectId];
+            const page = proj.wikis[selectedWikiId];
+            const title = document.getElementById('wiki-title-input').value, body = document.getElementById('wiki-body-input').value;
+            const prev = page.history && page.history.length ? page.history[page.history.length - 1] : null;
+            const changed = !prev || prev.title !== title || prev.body !== body;
+            if(changed) {
+                const version = (page.history && page.history.length ? page.history.length : 0) + 1;
+                const timestamp = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                page.history.push({ version, title, body, time: timestamp, author: appState.currentUser });
+            }
+            page.title = title; page.body = body;
+            commit(); setWikiStatus(true); updateWikiPreview(); renderWikiList(proj.wikis); renderWikiHistory(page);
+        }
+        function renderWikiHistory(page) {
+            const selector = document.getElementById('wiki-history-selector');
+            if(!selector || !page.history || page.history.length === 0) return;
+            selector.innerHTML = page.history.slice().reverse().map(h =>
+                `<option value="${h.version}">v${h.version} (${h.time || '初期'} by ${h.author || '—'})</option>`
+            ).join('');
+        }
+        function switchWikiHistory(verNum) {
+            if(!selectedWikiId) return;
             const page = appState.projects[appState.currentProjectId].wikis[selectedWikiId];
-            page.title = document.getElementById('wiki-title-input').value; page.body = document.getElementById('wiki-body-input').value;
-            commit(); setWikiStatus(true); updateWikiPreview(); renderWikiList(appState.projects[appState.currentProjectId].wikis);
+            const target = page.history.find(h => h.version == verNum);
+            if(!target) return;
+            const diffArea = document.getElementById('wiki-history-diff');
+            if(diffArea && !diffArea.classList.contains('hidden')) {
+                const idx = page.history.findIndex(h => h.version == verNum);
+                const prev = idx > 0 ? page.history[idx - 1] : null;
+                const prevBody = prev ? prev.body : '';
+                diffArea.innerHTML = renderDiffView(prevBody, target.body);
+            } else {
+                document.getElementById('wiki-title-input').value = target.title;
+                document.getElementById('wiki-body-input').value = target.body;
+                setWikiStatus(false); updateWikiPreview();
+            }
+        }
+        function toggleWikiHistoryDiff() {
+            const diffArea = document.getElementById('wiki-history-diff'), bodyInput = document.getElementById('wiki-body-input');
+            const btn = document.getElementById('wiki-history-diff-btn');
+            if(!diffArea || !bodyInput) return;
+            if(diffArea.classList.contains('hidden')) {
+                const page = appState.projects[appState.currentProjectId].wikis[selectedWikiId];
+                const current = { body: bodyInput.value };
+                diffArea.classList.remove('hidden'); bodyInput.classList.add('hidden');
+                diffArea.innerHTML = renderDiffView('', current.body);
+                if(btn) { btn.classList.replace('bg-slate-700/60', 'bg-indigo-600/80'); btn.classList.replace('hover:bg-slate-600/80', 'hover:bg-indigo-500/80'); }
+            } else {
+                diffArea.classList.add('hidden'); bodyInput.classList.remove('hidden');
+                if(btn) { btn.classList.replace('bg-indigo-600/80', 'bg-slate-700/60'); btn.classList.replace('hover:bg-indigo-500/80', 'hover:bg-slate-600/80'); }
+            }
+        }
+        function renderDiffView(oldText, newText) {
+            const lines = diffLines(oldText, newText);
+            if(!lines.length) return `<p class="text-sm text-slate-500 italic">変更はありません。</p>`;
+            return lines.map(l => {
+                if(l.type === 'add') return `<div class="px-2 py-0.5 bg-emerald-500/10 border-l-2 border-emerald-400 text-emerald-300"><span class="select-none mr-2 text-emerald-500">+</span><span class="font-mono text-xs">${escapeHtml(l.text)}</span></div>`;
+                if(l.type === 'del') return `<div class="px-2 py-0.5 bg-rose-500/10 border-l-2 border-rose-400 text-rose-300"><span class="select-none mr-2 text-rose-500">-</span><span class="font-mono text-xs">${escapeHtml(l.text)}</span></div>`;
+                return `<div class="px-2 py-0.5 text-slate-500 border-l-2 border-transparent"><span class="select-none mr-2 text-slate-600"> </span><span class="font-mono text-xs">${escapeHtml(l.text)}</span></div>`;
+            }).join('');
         }
         function duplicateWikiPage() {
             if(!selectedWikiId) return;
@@ -38,7 +95,7 @@
             const proj = appState.projects[appState.currentProjectId];
             const src = proj.wikis[selectedWikiId];
             const id = "page_" + Date.now();
-            proj.wikis[id] = { id, title: (src.title || '無題のページ') + ' (コピー)', body: src.body };
+            proj.wikis[id] = { id, title: (src.title || '無題のページ') + ' (コピー)', body: src.body, history: src.history.map(h => Object.assign({}, h)) };
             commit(); selectWikiPage(id); renderWikiList(proj.wikis);
         }
         function deleteWikiPage() {
