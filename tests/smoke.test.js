@@ -243,7 +243,8 @@ assert(
     'フィルタクリアで全件復帰'
 );
 
-// 9) DnD ドロップでステータス移動
+// 9) DnD ドロップでステータス移動（編集モード時のみ有効）
+context.toggleTaskMode();
 context.handleDrop(
     { preventDefault() {}, dataTransfer: { getData: () => String(added.id) }, currentTarget: makeStub('col') },
     'progress'
@@ -892,5 +893,76 @@ getStub('wiki-mode-knob');
 ctx20.createNewWikiPage();
 ctx20.toggleWikiMode('edit');
 assert(!getStub('wiki-body-input').classList.contains('hidden'), 'Wiki: 新規ページで入力欄が表示される');
+
+// 57) タスク: デフォルトは表示モードで DnD が無効
+const ctx21preview = freshContext();
+getStub('col-todo');
+getStub('col-progress');
+getStub('col-review');
+getStub('col-done');
+getStub('count-todo');
+getStub('count-progress');
+getStub('count-review');
+getStub('count-done');
+ctx21preview.toggleTaskMode();
+ctx21preview.toggleTaskMode();
+getStub('task-search-input');
+getStub('task-priority-filter');
+const beforeState = JSON.stringify(savedState(ctx21preview));
+ctx21preview.handleDrop(
+    { preventDefault() {}, dataTransfer: { getData: () => String(100) }, currentTarget: makeStub('col') },
+    'progress'
+);
+assert(JSON.stringify(savedState(ctx21preview)) === beforeState, 'タスク: 表示モードでは DnD が無効');
+
+// 58) タスク: 表示モードでカードが編集モーダルを開かない
+const taskPreviewState = {
+    currentProjectId: 'p1',
+    currentUser: '自分',
+    projects: {
+        p1: {
+            name: 'x',
+            tasks: [{ id: 1, title: '表示テスト', desc: '詳細', status: 'todo', priority: 'high', assignee: '自分', due: '2026-01-01', labels: ['UI'] }],
+            chats: [],
+            files: {},
+            wikis: {}
+        }
+    }
+};
+const ctx21 = freshContext({ 'buddyhub.appstate.v1': JSON.stringify(taskPreviewState) });
+ctx21.commit();
+ctx21.renderTasks([
+    { id: 1, title: '表示テスト', desc: '詳細', status: 'todo', priority: 'high', assignee: '自分', due: '2026-01-01', labels: ['UI'] }
+]);
+const taskEl58 = getStub('col-todo')._children[0];
+assert(taskEl58.draggable === false, 'タスク: 表示モードでカードがドラッグ不可');
+assert(taskEl58.attrs && taskEl58.attrs.onclick && taskEl58.attrs.onclick.indexOf('openTaskPreview(1)') !== -1, 'タスク: 表示モードでプレビューが開く');
+assert(taskEl58._html.indexOf('arrow-left') === -1 && taskEl58._html.indexOf('trash-2') === -1, 'タスク: 表示モードで移動/削除ボタンが非表示');
+
+// 59) タスク: 編集モードでカードがドラッグ可能・編集モーダルが開く
+ctx21.toggleTaskMode();
+ctx21.renderTasks([
+    { id: 1, title: '表示テスト', desc: '詳細', status: 'todo', priority: 'high', assignee: '自分', due: '2026-01-01', labels: ['UI'] }
+]);
+const taskEl59 = getStub('col-todo')._children[0];
+assert(taskEl59.draggable === true, 'タスク: 編集モードでカードがドラッグ可能');
+assert(taskEl59.attrs && taskEl59.attrs.onclick && taskEl59.attrs.onclick.indexOf('openEditTaskModal(1)') !== -1, 'タスク: 編集モードで編集モーダルが開く');
+assert(taskEl59._html.indexOf('arrow-right') !== -1 && taskEl59._html.indexOf('trash-2') !== -1, 'タスク: 編集モードで移動/削除ボタンが表示される');
+
+// 60) タスク: 表示モードでプレビューモーダルが開く
+getStub('task-preview-name');
+getStub('task-preview-desc');
+getStub('task-preview-status');
+getStub('task-preview-meta');
+getStub('task-preview-labels');
+getStub('modal-task-preview').classList.add('hidden');
+ctx21.toggleTaskMode();
+ctx21.openTaskPreview(1);
+assert(!getStub('modal-task-preview').classList.contains('hidden'), 'タスク: プレビューモーダルが開く');
+assert(getStub('task-preview-name').innerText === '表示テスト', 'タスク: プレビューにタスク名が表示される');
+assert(getStub('task-preview-desc').innerText === '詳細', 'タスク: プレビューに詳細が表示される');
+assert(getStub('task-preview-status').innerText === '未着手', 'タスク: プレビューにステータスが表示される');
+ctx21.closeTaskPreview();
+assert(getStub('modal-task-preview').classList.contains('hidden'), 'タスク: プレビューモーダルが閉じる');
 
 console.log('\nすべて成功 (' + passed + ' 項目)');

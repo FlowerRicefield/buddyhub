@@ -126,10 +126,19 @@
                         <h2 class="text-xl font-bold">タスクボード</h2>
                         <p class="text-sm text-slate-400">ドラッグ＆ドロップ感覚で状態を管理</p>
                     </div>
-                    <button onclick="openTaskModal()" class="bg-indigo-600 hover:bg-indigo-500 w-full sm:w-auto px-4 py-2 rounded-lg text-sm font-medium flex items-center justify-center space-x-2 transition shadow-lg shadow-indigo-500/20 text-white">
-                        <i data-lucide="plus" class="w-4 h-4"></i>
-                        <span>タスクを追加</span>
-                    </button>
+                    <div class="flex items-center space-x-3 w-full sm:w-auto">
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs text-slate-400">表示</span>
+                            <button id="task-mode-toggle" onclick="toggleTaskMode()" class="relative rounded-full transition-colors duration-200" style="height:22px;width:44px;background:#334155">
+                                <span id="task-mode-knob" class="absolute rounded-full shadow transition-all duration-200" style="width:16px;height:16px;background:#fff;top:3px;left:3px"></span>
+                            </button>
+                            <span class="text-xs text-slate-400">編集</span>
+                        </div>
+                        <button onclick="openTaskModal()" class="bg-indigo-600 hover:bg-indigo-500 flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm font-medium flex items-center justify-center space-x-2 transition shadow-lg shadow-indigo-500/20 text-white">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>タスクを追加</span>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- 検索・フィルタ -->
@@ -351,6 +360,22 @@
                 <button onclick="submitTask()" class="bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-lg text-sm font-medium text-white transition flex items-center">
                     <i data-lucide="plus" class="w-4 h-4 mr-1"></i><span id="task-submit-label">追加</span>
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- タスクプレビューモーダル（表示モード用・読み取り専用） -->
+    <div id="modal-task-preview" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div class="bg-slate-800 border border-slate-700 rounded-xl p-5 sm:p-6 w-full max-w-lg space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <h3 id="task-preview-title" class="text-lg font-bold text-slate-100 flex items-start justify-between gap-3">
+                <span class="flex items-center"><i data-lucide="check-square" class="w-5 h-5 mr-2 text-indigo-400 shrink-0"></i><span id="task-preview-name">タスク名</span></span>
+                <span id="task-preview-status" class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">未着手</span>
+            </h3>
+            <div id="task-preview-meta" class="flex flex-wrap gap-2 text-xs text-slate-400"></div>
+            <div id="task-preview-desc" class="text-sm text-slate-300 leading-relaxed whitespace-pre-wrap break-words"></div>
+            <div id="task-preview-labels" class="flex flex-wrap gap-1"></div>
+            <div class="flex justify-end space-x-3 pt-4 border-t border-slate-700/50">
+                <button onclick="closeTaskPreview()" class="px-4 py-2 text-sm text-slate-400 hover:text-slate-200 transition bg-slate-700/50 hover:bg-slate-700 rounded-lg">閉じる</button>
             </div>
         </div>
     </div>
