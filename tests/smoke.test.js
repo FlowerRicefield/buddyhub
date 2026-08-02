@@ -348,4 +348,57 @@ state = savedState(ctx11);
 const memo = state.projects[state.currentProjectId].files['memo.txt'];
 assert(memo && memo[0].kind === 'text' && memo[0].content === 'メモ内容', 'チャット: テキスト共有は text として保存される');
 
+// 29) チャット: 日付区切り（今日/昨日）
+const todayISO = new Date().toISOString();
+const yesterdayISO = new Date(Date.now() - 86400000).toISOString();
+const oldISO = new Date(Date.now() - 5 * 86400000).toISOString();
+assert(ctx11.dateLabel(todayISO) === '今日', 'チャット: 今日のラベル');
+assert(ctx11.dateLabel(yesterdayISO) === '昨日', 'チャット: 昨日のラベル');
+const groups = ctx11.groupChatsByDate([
+    { id: 1, ts: oldISO }, { id: 2, ts: yesterdayISO }, { id: 3, ts: todayISO }
+]);
+assert(groups.length === 3 && groups[0].label !== '今日' && groups[1].label === '昨日' && groups[2].label === '今日', 'チャット: 日付ごとにグループ化される');
+
+// 30) チャット: 未読カウントと既読化
+const unreadState = {
+    currentProjectId: 'p1', currentUser: '自分',
+    projects: { p1: {
+        name: 'x', tasks: [], files: {}, wikis: {},
+        chatReadUntil: Date.now() - 3600000,
+        chats: [
+            { id: 1, user: 'たろう', text: '昨日の既読', time: '18:00', type: 'text', ts: new Date(Date.now() - 86400000).toISOString() },
+            { id: 2, user: 'じろう', text: '今日の未読', time: '11:00', type: 'text', ts: new Date(Date.now() - 1800000).toISOString() }
+        ]
+    } }
+};
+const ctx12 = freshContext({ 'buddyhub.appstate.v1': JSON.stringify(unreadState) });
+ctx12.commit();
+const proj12 = savedState(ctx12).projects.p1;
+proj12.chatReadUntil = Date.now() - 3600000;
+ctx12.commit();
+assert(ctx12.getUnreadCount(proj12) === 1, 'チャット: 他ユーザーの未読をカウントする');
+ctx12.markChatRead(proj12);
+state = savedState(ctx12);
+assert(ctx12.getUnreadCount(state.projects.p1) === 0, 'チャット: 既読化で未読が 0 になる');
+
+// 31) チャット: タイムラインに日付セパレータと未読バーが描画される
+// init 時点の switchPage(0) で既読化されるため、それより未来のメッセージを未読として使う
+const renderState = {
+    currentProjectId: 'p1', currentUser: '自分',
+    projects: { p1: {
+        name: 'x', tasks: [], files: {}, wikis: {},
+        chats: [
+            { id: 1, user: 'たろう', text: '昨日の既読', time: '18:00', type: 'text', ts: new Date(Date.now() - 86400000).toISOString() },
+            { id: 2, user: 'じろう', text: '未来の未読', time: '11:00', type: 'text', ts: new Date(Date.now() + 3600000).toISOString() }
+        ]
+    } }
+};
+const ctx13 = freshContext({ 'buddyhub.appstate.v1': JSON.stringify(renderState) });
+ctx13.commit();
+const proj13 = savedState(ctx13).projects.p1;
+ctx13.renderChats(proj13.chats);
+const tl = getStub('chat-timeline')._html;
+assert(tl.indexOf('>今日</span>') !== -1 && tl.indexOf('>昨日</span>') !== -1, 'チャット: 日付セパレータが描画される');
+assert(tl.indexOf('未読 1 件') !== -1, 'チャット: 未読バーが描画される');
+
 console.log('\nすべて成功 (' + passed + ' 項目)');

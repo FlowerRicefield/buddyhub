@@ -33,7 +33,7 @@
             const timestamp = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
             const version = proj.files[filename].length + 1;
             proj.files[filename].push({ version, content: dataUrl, author: appState.currentUser, time: timestamp, kind: 'binary', mime: mime || '', size: size || 0 });
-            proj.chats.push({ id: Date.now(), user: appState.currentUser, time: timestamp, type: "file", filename });
+            proj.chats.push({ id: Date.now(), user: appState.currentUser, time: timestamp, type: "file", filename, ts: new Date().toISOString() });
             commit(); updateUI(); previewFile(filename);
         }
 
@@ -161,7 +161,7 @@
             if(currentHead.content === newContent) { alert("変更がありません。"); return; }
             const nextVer = history.length + 1, timestamp = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
             history.push({ version: nextVer, content: newContent, author: appState.currentUser, time: timestamp });
-            appState.projects[appState.currentProjectId].chats.push({ id: Date.now(), user: appState.currentUser, text: `ファイル \`${selectedFile}\` を更新しました (v${nextVer})`, time: timestamp, type: 'text' });
+            appState.projects[appState.currentProjectId].chats.push({ id: Date.now(), user: appState.currentUser, text: `ファイル \`${selectedFile}\` を更新しました (v${nextVer})`, time: timestamp, type: 'text', ts: new Date().toISOString() });
             commit(); previewFile(selectedFile); updateUI();
             const btn = event.currentTarget; const origHtml = btn.innerHTML;
             btn.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5"></i><span>保存しました</span>`; btn.classList.replace('bg-emerald-600', 'bg-emerald-500');

@@ -1,8 +1,49 @@
+        function dateLabel(ts) {
+            const d = new Date(ts);
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const that = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            const diff = Math.round((today - that) / 86400000);
+            if(diff === 0) return '今日';
+            if(diff === 1) return '昨日';
+            return `${d.getMonth() + 1}月${d.getDate()}日`;
+        }
+        function groupChatsByDate(chats) {
+            const groups = [];
+            chats.forEach(c => {
+                const label = dateLabel(c.ts || new Date().toISOString());
+                const last = groups[groups.length - 1];
+                if(last && last.label === label) last.items.push(c);
+                else groups.push({ label, items: [c] });
+            });
+            return groups;
+        }
+        function getUnreadCount(proj) {
+            if(!proj || !Array.isArray(proj.chats)) return 0;
+            const readUntil = proj.chatReadUntil || 0;
+            return proj.chats.filter(c => c.user !== appState.currentUser && new Date(c.ts || 0).getTime() > readUntil).length;
+        }
+        function markChatRead(proj) {
+            if(!proj) return;
+            proj.chatReadUntil = Date.now();
+            commit();
+        }
         function renderChats(chats) {
             const container = document.getElementById('chat-timeline');
             if(!container) return;
             if(chats.length === 0) { container.innerHTML = `<div class="flex h-full items-center justify-center text-slate-500 text-sm">メッセージはありません</div>`; return; }
-            container.innerHTML = chats.map(chat => {
+            const proj = appState.projects[appState.currentProjectId];
+            const unread = getUnreadCount(proj);
+            const unreadBar = unread > 0
+                ? `<div class="flex items-center justify-center py-1.5 px-3 bg-amber-500/10 border border-amber-500/30 rounded-full text-xs text-amber-300 mx-auto">
+                    <span class="w-2 h-2 bg-amber-400 rounded-full animate-pulse mr-2"></span>
+                    <span>未読 ${unread} 件</span>
+                    <button onclick="markChatRead(appState.projects[appState.currentProjectId]); updateUI();" class="ml-3 text-amber-300 hover:text-amber-200 underline">既読にする</button>
+                </div>`
+                : '';
+            container.innerHTML = unreadBar + groupChatsByDate(chats).map(group => {
+                const sep = `<div class="flex items-center justify-center my-2"><span class="bg-slate-800 text-slate-400 text-[10px] px-2.5 py-0.5 rounded-full border border-slate-700">${group.label}</span></div>`;
+                return sep + group.items.map(chat => {
                 const isMe = chat.user === appState.currentUser;
                 const wrapperClass = isMe ? 'flex-row-reverse space-x-reverse' : '';
                 const bubbleClass = isMe ? 'bg-indigo-600/30 border-indigo-500/40 rounded-tr-none' : 'bg-slate-800 border-slate-700/50 rounded-tl-none';
@@ -33,6 +74,7 @@
                             </div>
                         </div>`;
                 }
+                }).join('');
             }).join('');
             setTimeout(() => { container.scrollTop = container.scrollHeight; lucide.createIcons(); }, 10);
         }
@@ -40,7 +82,7 @@
         function sendChatMessage() {
             const input = document.getElementById('chat-input'), text = input.value.trim();
             if(!text) return;
-            appState.projects[appState.currentProjectId].chats.push({ id: Date.now(), user: appState.currentUser, text, time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}), type: 'text' });
+            appState.projects[appState.currentProjectId].chats.push({ id: Date.now(), user: appState.currentUser, text, time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}), type: 'text', ts: new Date().toISOString() });
             input.value = ''; input.focus(); commit(); updateUI();
         }
 
@@ -83,6 +125,6 @@
             if (!proj.files[filename]) proj.files[filename] = [];
             const nextVersion = proj.files[filename].length + 1;
             proj.files[filename].push({ version: nextVersion, content, author: appState.currentUser, time: timestamp, kind: 'text' });
-            proj.chats.push({ id: Date.now(), user: appState.currentUser, time: timestamp, type: "file", filename });
+            proj.chats.push({ id: Date.now(), user: appState.currentUser, time: timestamp, type: "file", filename, ts: new Date().toISOString() });
             fileInput.value = ''; contentInput.value = ''; closeShareModal(); commit(); updateUI();
         }
