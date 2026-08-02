@@ -42,6 +42,7 @@ function makeStub(name) {
             add() { const c = arguments[0]; if(c && !el._classes.includes(c)) el._classes.push(c); },
             remove() { const c = arguments[0]; const i = el._classes.indexOf(c); if(i >= 0) el._classes.splice(i, 1); },
             replace(o, n) { el.classList.remove(o); el.classList.add(n); },
+            toggle: c => { if(el._classes.includes(c)) { el.classList.remove(c); return false; } el.classList.add(c); return true; },
             contains: c => el._classes.includes(c)
         },
         addEventListener() {}, focus() {}, scrollIntoView() {},
@@ -309,5 +310,17 @@ assert(ctx9.isImageFile({ kind: 'binary', mime: 'image/jpeg' }), 'ファイル: 
 assert(ctx9.isImageFile({ kind: 'binary', mime: 'image/svg+xml' }), 'ファイル: image/svg+xml を画像判定');
 assert(!ctx9.isImageFile({ kind: 'binary', mime: 'application/pdf' }), 'ファイル: PDF は画像判定しない');
 assert(!ctx9.isImageFile({ kind: 'text', mime: 'image/png' }), 'ファイル: text は画像判定しない');
+
+// 26) ファイル: バージョン間 diff 表示
+const ctx10 = freshContext();
+ctx10.previewFile('game_config.json');
+ctx10.toggleFileDiff();
+assert(getStub('file-diff-area').classList.contains('hidden') === false, 'ファイル: 差分表示で diff 領域が開く');
+const diffHtml = getStub('file-diff-area')._html;
+assert(diffHtml.indexOf('bg-emerald-500/10') !== -1 && diffHtml.indexOf('&quot;theme&quot;: &quot;dark&quot;') !== -1, 'ファイル: 追加行がハイライトされる');
+assert(diffHtml.indexOf('bg-rose-500/10') !== -1 && diffHtml.indexOf('&quot;debug_mode&quot;: true') !== -1, 'ファイル: 削除行がハイライトされる');
+ctx10.toggleFileDiff();
+assert(getStub('file-diff-area').classList.contains('hidden') === true, 'ファイル: 差分表示を閉じられる');
+assert(getStub('file-viewer-content').classList.contains('hidden') === false, 'ファイル: 差分を閉じると内容が再表示される');
 
 console.log('\nすべて成功 (' + passed + ' 項目)');

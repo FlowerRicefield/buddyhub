@@ -85,8 +85,8 @@
                 { id: 103, user: "たろう", text: "ありがとうございます！Wikiの方にも環境構築の手順をまとめておきました。", time: "19:05", type: "text" }
             ];
             p1.files["game_config.json"] = [
-                { version: 1, content: '{\n  "debug_mode": true,\n  "player_speed": 4.5\n}', author: "じろう", time: "18:40" },
-                { version: 2, content: '{\n  "debug_mode": false,\n  "player_speed": 5.0,\n  "theme": "dark"\n}', author: "自分", time: "20:15" }
+                { version: 1, content: '{\n  "debug_mode": true,\n  "player_speed": 4.5\n}', author: "じろう", time: "18:40", kind: 'text' },
+                { version: 2, content: '{\n  "debug_mode": false,\n  "player_speed": 5.0,\n  "theme": "dark"\n}', author: "自分", time: "20:15", kind: 'text' }
             ];
             p1.wikis = {
                 "page_1": { id: "page_1", title: "開発環境セットアップ手順", body: "# 開発環境\n\nフロントエンドの構築手順です。\n\n## 必要なツール\n- Node.js v20系\n- VSCode\n\n## 起動コマンド\n```bash\nnpm install\nnpm run dev\n```\n\n環境変数は `.env.local` にコピーして使ってください。", history: [{ version: 1, title: "開発環境セットアップ手順", body: "# 開発環境\n\nフロントエンドの構築手順です。\n\n## 必要なツール\n- Node.js v20系\n- VSCode\n\n## 起動コマンド\n```bash\nnpm install\nnpm run dev\n```\n\n環境変数は `.env.local` にコピーして使ってください。", time: "09:00", author: "たろう" }] },
@@ -207,6 +207,7 @@
         let selectedWikiId = null;
         let isSidebarOpen = false;
         let wikiMode = 'edit';
+        let fileDiffMode = false;
 
         // --- タスクの編集・フィルタ・ドラッグ&ドロップ状態 ---
         let editingTaskId = null;

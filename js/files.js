@@ -49,7 +49,7 @@
         }
 
         function previewFile(filename) {
-            selectedFile = filename; renderFileList(appState.projects[appState.currentProjectId].files);
+            selectedFile = filename; fileDiffMode = false; renderFileList(appState.projects[appState.currentProjectId].files);
             const history = appState.projects[appState.currentProjectId].files[filename], currentHead = history[history.length - 1];
             document.getElementById('viewer-filename').innerText = filename;
             const selector = document.getElementById('version-selector');
@@ -68,11 +68,59 @@
                     if(link) { link.href = currentHead.content; link.setAttribute('download', filename); }
                 } else downloadWrap.classList.add('hidden');
             }
+            const diffBtn = document.getElementById('file-diff-btn');
+            if(diffBtn) { diffBtn.classList.remove('bg-indigo-600/80'); diffBtn.classList.add('bg-slate-700/60'); }
         }
         function switchFileVersion(verNum) {
             if(!selectedFile) return;
             const history = appState.projects[appState.currentProjectId].files[selectedFile], target = history.find(h => h.version == verNum);
-            if(target) displayVersionData(target);
+            if(!target) return;
+            if(fileDiffMode) renderFileDiff(target.version);
+            else displayVersionData(target);
+        }
+        function toggleFileDiff() {
+            if(!selectedFile) return;
+            const history = appState.projects[appState.currentProjectId].files[selectedFile];
+            const currentHead = history[history.length - 1];
+            if(currentHead.kind !== 'text') { alert("バイナリファイルの差分は表示できません。"); return; }
+            fileDiffMode = !fileDiffMode;
+            const btn = document.getElementById('file-diff-btn');
+            if(btn) {
+                if(fileDiffMode) { btn.classList.remove('bg-slate-700/60'); btn.classList.add('bg-indigo-600/80'); }
+                else { btn.classList.remove('bg-indigo-600/80'); btn.classList.add('bg-slate-700/60'); }
+            }
+            if(fileDiffMode) renderFileDiff(currentHead.version);
+            else {
+                displayVersionData(currentHead);
+                const diffArea = document.getElementById('file-diff-area'), contentEl = document.getElementById('file-viewer-content');
+                if(diffArea) diffArea.classList.add('hidden');
+                if(contentEl) contentEl.classList.remove('hidden');
+            }
+        }
+        function renderFileDiff(targetVersion) {
+            const history = appState.projects[appState.currentProjectId].files[selectedFile];
+            const target = history.find(h => h.version == targetVersion) || history[history.length - 1];
+            const idx = history.findIndex(h => h.version === target.version);
+            const prev = idx > 0 ? history[idx - 1] : null;
+            const prevContent = prev ? prev.content : '';
+            const diffArea = document.getElementById('file-diff-area');
+            const contentEl = document.getElementById('file-viewer-content');
+            if(!diffArea || !contentEl) return;
+            contentEl.classList.add('hidden');
+            diffArea.classList.remove('hidden');
+            const lines = diffLines(prevContent, target.content);
+            const summary = prev ? `v${prev.version} → v${target.version}` : `v${target.version} (新規)`;
+            diffArea.innerHTML = `
+                <div class="text-[10px] text-slate-500 mb-2 flex items-center space-x-2">
+                    <span class="bg-slate-800 px-1.5 py-0.5 rounded font-mono">${summary}</span>
+                    <span class="text-emerald-400">+${lines.filter(l => l.type === 'add').length}</span>
+                    <span class="text-rose-400">-${lines.filter(l => l.type === 'del').length}</span>
+                </div>
+                ${lines.map(l => {
+                    if(l.type === 'add') return `<div class="px-2 py-0.5 bg-emerald-500/10 border-l-2 border-emerald-400 text-emerald-300"><span class="select-none mr-2 text-emerald-500">+</span><span class="font-mono text-xs">${escapeHtml(l.text)}</span></div>`;
+                    if(l.type === 'del') return `<div class="px-2 py-0.5 bg-rose-500/10 border-l-2 border-rose-400 text-rose-300"><span class="select-none mr-2 text-rose-500">-</span><span class="font-mono text-xs">${escapeHtml(l.text)}</span></div>`;
+                    return `<div class="px-2 py-0.5 text-slate-500 border-l-2 border-transparent"><span class="select-none mr-2 text-slate-600"> </span><span class="font-mono text-xs">${escapeHtml(l.text)}</span></div>`;
+                }).join('')}`;
         }
         function isImageFile(fileVerNode) {
             return fileVerNode && fileVerNode.kind === 'binary' && /^image\/(png|jpe?g|gif|svg\+xml|webp|bmp|avif)$/i.test(fileVerNode.mime || '');
