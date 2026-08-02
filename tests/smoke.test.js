@@ -199,4 +199,25 @@ assert(html.indexOf('<script>') === -1 && html.indexOf('&lt;script&gt;') !== -1,
 // 15) Wiki: 空入力は空文字
 assert(ctx2.parseMarkdown('') === '', 'Wiki: 空入力は空文字を返す');
 
+// 16) Wiki: ページ複製
+const ctx3 = freshContext();
+ctx3.selectWikiPage('page_1');
+const projBefore = savedState(ctx3).projects[savedState(ctx3).currentProjectId];
+const wikiCountBefore = Object.keys(projBefore.wikis).length;
+ctx3.duplicateWikiPage();
+state = savedState(ctx3);
+const copiedWikis = state.projects[state.currentProjectId].wikis;
+assert(Object.keys(copiedWikis).length === wikiCountBefore + 1, 'Wiki: 複製でページ数が増える');
+const copied = Object.values(copiedWikis).find(w => w.title === '開発環境セットアップ手順 (コピー)');
+assert(copied && copied.body.length > 0, 'Wiki: 複製ページにタイトル(コピー)と本文が入る');
+const listHtml = getStub('wiki-page-list')._html;
+const copyBtnMatch = listHtml.match(new RegExp(`onclick="selectWikiPage\\('${copied.id}'\\)"[^>]*class="[^"]*bg-indigo-600 text-white`));
+assert(copyBtnMatch, 'Wiki: 複製後は新しいページが選択される');
+
+// 17) Wiki: ページ削除
+ctx3.deleteWikiPage();
+state = savedState(ctx3);
+assert(!state.projects[state.currentProjectId].wikis[copied.id], 'Wiki: 削除でページが消える');
+assert(Object.keys(state.projects[state.currentProjectId].wikis).length === wikiCountBefore, 'Wiki: 削除でページ数が元に戻る');
+
 console.log('\nすべて成功 (' + passed + ' 項目)');
