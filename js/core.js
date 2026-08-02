@@ -137,6 +137,15 @@
                 if (!Array.isArray(p.chats)) p.chats = [];
                 else p.chats.forEach(c => { if (typeof c.time !== 'string') c.time = ''; });
                 if (!p.files || typeof p.files !== 'object') p.files = {};
+                else Object.values(p.files).forEach(history => {
+                    if (!Array.isArray(history)) return;
+                    history.forEach(fv => {
+                        if (!fv || typeof fv !== 'object') return;
+                        if (typeof fv.kind !== 'string') fv.kind = 'text';
+                        if (typeof fv.mime !== 'string') fv.mime = '';
+                        if (typeof fv.size !== 'number') fv.size = 0;
+                    });
+                });
                 if (!p.wikis || typeof p.wikis !== 'object') p.wikis = {};
                 else Object.values(p.wikis).forEach(w => {
                     if (!w || typeof w !== 'object') return;

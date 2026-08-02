@@ -36,7 +36,14 @@ const els = {};
 function makeStub(name) {
     const el = {
         name,
-        classList: { add() {}, remove() {}, replace() {}, contains: () => false },
+        _classes: [],
+        classList: {
+            _el: null,
+            add() { const c = arguments[0]; if(c && !el._classes.includes(c)) el._classes.push(c); },
+            remove() { const c = arguments[0]; const i = el._classes.indexOf(c); if(i >= 0) el._classes.splice(i, 1); },
+            replace(o, n) { el.classList.remove(o); el.classList.add(n); },
+            contains: c => el._classes.includes(c)
+        },
         addEventListener() {}, focus() {}, scrollIntoView() {},
         scrollTop: 0, scrollHeight: 0, style: {},
         value: '', _html: '', innerText: '',
@@ -259,5 +266,35 @@ assert(ctx5.diffLines('', 'new\nline').every(l => l.type === 'add'), 'diffLines:
 ctx4.switchWikiHistory(1);
 state = savedState(ctx4);
 assert(getStub('wiki-body-input').value === '本文 v1' || getStub('wiki-body-input').value === '', 'Wiki: 履歴選択で本文が復元される');
+
+// 22) ファイル: 実アップロード (data URL) が保存される
+const ctx6 = freshContext();
+const dataUrl = 'data:application/pdf;base64,JVBERi0xLjcK';
+ctx6.storeUploadedFile('report.pdf', dataUrl, 'application/pdf', 1234);
+state = savedState(ctx6);
+const pdfEntry = state.projects[state.currentProjectId].files['report.pdf'];
+assert(pdfEntry && pdfEntry[0].kind === 'binary' && pdfEntry[0].mime === 'application/pdf' && pdfEntry[0].size === 1234, 'ファイル: バイナリアップロードが保存される');
+assert(pdfEntry[0].content === dataUrl, 'ファイル: data URL が保存される');
+const chatHas = state.projects[state.currentProjectId].chats.some(c => c.type === 'file' && c.filename === 'report.pdf');
+assert(chatHas, 'ファイル: アップロードでチャットに共有通知が入る');
+
+// 23) ファイル: 旧データ（kind なし）は text として正規化される
+const legacyFiles = { currentProjectId: 'p1', currentUser: '自分', projects: { p1: { name: 'x', tasks: [], chats: [], files: { 'old.txt': [{ version: 1, content: 'hi', author: 'a', time: '1:00' }] }, wikis: {} } } };
+const ctx7 = freshContext({ 'buddyhub.appstate.v1': JSON.stringify(legacyFiles) });
+ctx7.commit();
+state = savedState(ctx7);
+const oldFile = state.projects.p1.files['old.txt'][0];
+assert(oldFile.kind === 'text' && oldFile.mime === '', 'ファイル: 旧データに kind/mime が補正される');
+
+// 24) ファイル: テキストのダウンロードリンクは非表示、バイナリは表示
+const ctx8 = freshContext();
+ctx8.previewFile('game_config.json');
+assert(getStub('file-download-area').classList.contains('hidden') === true, 'ファイル: テキストではダウンロード領域が非表示');
+assert(getStub('file-editor-area').classList.contains('hidden') === false, 'ファイル: テキストではエディタが表示される');
+ctx8.storeUploadedFile('img.png', 'data:image/png;base64,AAAA', 'image/png', 100);
+const imgKey = ctx8.fileRef('img.png');
+ctx8.previewFileRef(imgKey);
+assert(getStub('file-download-area').classList.contains('hidden') === false, 'ファイル: バイナリでダウンロード領域が表示される');
+assert(getStub('file-editor-area').classList.contains('hidden') === true, 'ファイル: バイナリではエディタが非表示');
 
 console.log('\nすべて成功 (' + passed + ' 項目)');

@@ -5,16 +5,47 @@
             if(fileNames.length === 0) { listContainer.innerHTML = `<div class="text-center py-6 text-slate-500"><p class="text-sm">ファイルがありません</p></div>`; return; }
             listContainer.innerHTML = fileNames.map(name => {
                 const latest = files[name][files[name].length - 1];
+                const isBinary = latest && latest.kind === 'binary';
                 return `
                 <button onclick="previewFileRef('${fileRef(name)}')" class="w-full text-left px-3 py-2.5 rounded-lg border flex flex-col transition ${selectedFile === name ? 'bg-indigo-600/30 border-indigo-500/50 text-indigo-200' : 'bg-slate-800/50 border-transparent text-slate-300 hover:bg-slate-700/80'}">
                     <div class="flex items-center justify-between w-full">
-                        <div class="flex items-center space-x-2 truncate pr-2"><i data-lucide="file-text" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate font-mono text-sm">${escapeHtml(name)}</span></div>
+                        <div class="flex items-center space-x-2 truncate pr-2"><i data-lucide="${isBinary ? 'file-binary' : 'file-text'}" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate font-mono text-sm">${escapeHtml(name)}</span></div>
                         <span class="bg-slate-900 text-slate-400 px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0">v${files[name].length}</span>
                     </div>
-                    <div class="text-[10px] text-slate-500 mt-1 flex justify-between"><span>${latest.time}</span><span>by ${latest.author}</span></div>
+                    <div class="text-[10px] text-slate-500 mt-1 flex justify-between"><span>${latest.time}${isBinary && latest.size ? ` (${formatSize(latest.size)})` : ''}</span><span>by ${latest.author}</span></div>
                 </button>`;
             }).join('');
             setTimeout(() => { lucide.createIcons(); }, 10);
+        }
+
+        function formatSize(bytes) {
+            if(!bytes) return '';
+            if(bytes < 1024) return bytes + ' B';
+            if(bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+        }
+
+        // 実ファイルのアップロード（File API で読み取った data URL を保存）
+        function storeUploadedFile(filename, dataUrl, mime, size) {
+            if(!filename || !dataUrl) return;
+            const proj = appState.projects[appState.currentProjectId];
+            if(!proj.files[filename]) proj.files[filename] = [];
+            const timestamp = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            const version = proj.files[filename].length + 1;
+            proj.files[filename].push({ version, content: dataUrl, author: appState.currentUser, time: timestamp, kind: 'binary', mime: mime || '', size: size || 0 });
+            proj.chats.push({ id: Date.now(), user: appState.currentUser, time: timestamp, type: "file", filename });
+            commit(); updateUI(); previewFile(filename);
+        }
+
+        function handleFileUploadInput(input) {
+            const file = input && input.files && input.files[0];
+            if(!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                storeUploadedFile(file.name, e.target.result, file.type, file.size);
+            };
+            reader.readAsDataURL(file);
+            input.value = '';
         }
 
         function previewFile(filename) {
@@ -25,7 +56,18 @@
             selector.innerHTML = history.map(h => `<option value="${h.version}" ${h.version === currentHead.version ? 'selected' : ''}>v${h.version} (${h.author})</option>`).reverse().join('');
             displayVersionData(currentHead);
             const editArea = document.getElementById('file-editor-area'), textArea = document.getElementById('file-edit-textarea');
-            if(editArea && textArea) { editArea.classList.remove('hidden'); textArea.value = currentHead.content; }
+            if(editArea && textArea) {
+                if(currentHead.kind === 'binary') editArea.classList.add('hidden');
+                else { editArea.classList.remove('hidden'); textArea.value = currentHead.content; }
+            }
+            const downloadWrap = document.getElementById('file-download-area');
+            if(downloadWrap) {
+                if(currentHead.kind === 'binary') {
+                    downloadWrap.classList.remove('hidden');
+                    const link = document.getElementById('file-download-link');
+                    if(link) { link.href = currentHead.content; link.setAttribute('download', filename); }
+                } else downloadWrap.classList.add('hidden');
+            }
         }
         function switchFileVersion(verNum) {
             if(!selectedFile) return;
@@ -35,13 +77,22 @@
         function displayVersionData(fileVerNode) {
             document.getElementById('viewer-meta').innerText = `作成: ${fileVerNode.author} | 更新: ${fileVerNode.time}`;
             const contentEl = document.getElementById('file-viewer-content');
-            if(contentEl) {
-                let html = escapeHtml(fileVerNode.content);
-                html = html.replace(/"([^"]+)":/g, '<span class="text-indigo-300">"$1"</span>:');
-                html = html.replace(/: "([^"]+)"/g, ': <span class="text-emerald-300">"$1"</span>');
-                html = html.replace(/: (true|false|\d+(\.\d+)?)/g, ': <span class="text-amber-300">$1</span>');
-                contentEl.innerHTML = html;
+            if(!contentEl) return;
+            if(fileVerNode.kind === 'binary') {
+                contentEl.innerHTML = `<div class="flex flex-col items-center justify-center h-full text-slate-500">
+                    <i data-lucide="${/^image\//i.test(fileVerNode.mime) ? 'image' : 'file-binary'}" class="w-10 h-10 mb-3 text-slate-600"></i>
+                    <p class="text-sm">バイナリファイルです。</p>
+                    <p class="text-xs text-slate-600 mt-1">${fileVerNode.mime ? escapeHtml(fileVerNode.mime) : 'MIME 不明'}${fileVerNode.size ? ' · ' + formatSize(fileVerNode.size) : ''}</p>
+                    <a href="${escapeHtml(fileVerNode.content)}" download="${escapeHtml(selectedFile)}" class="mt-4 text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded transition">ダウンロード</a>
+                </div>`;
+                setTimeout(() => { lucide.createIcons(); }, 10);
+                return;
             }
+            let html = escapeHtml(fileVerNode.content);
+            html = html.replace(/"([^"]+)":/g, '<span class="text-indigo-300">"$1"</span>:');
+            html = html.replace(/: "([^"]+)"/g, ': <span class="text-emerald-300">"$1"</span>');
+            html = html.replace(/: (true|false|\d+(\.\d+)?)/g, ': <span class="text-amber-300">$1</span>');
+            contentEl.innerHTML = html;
         }
         function commitFileUpdate() {
             if(!selectedFile) return;
