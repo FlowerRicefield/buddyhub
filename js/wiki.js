@@ -68,16 +68,54 @@
             }
         });
         function parseMarkdown(text) {
-            if (!text) return ''; let html = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            html = html.replace(/^### (.*$)/gim, '<h3 class="text-lg font-bold mt-4 mb-2 text-slate-200">$1</h3>');
-            html = html.replace(/^## (.*$)/gim, '<h2 class="text-xl font-bold mt-5 mb-3 text-slate-100 border-b border-slate-700 pb-1">$1</h2>');
-            html = html.replace(/^# (.*$)/gim, '<h1 class="text-2xl font-extrabold mt-6 mb-4 text-indigo-300">$1</h1>');
-            html = html.replace(/\*\*(.*?)\*\*/g, '<strong class="text-slate-200 font-bold">$1</strong>');
-            html = html.replace(/^\- (.*$)/gim, '<li class="ml-4 list-disc marker:text-indigo-500 my-1">$1</li>');
-            html = html.replace(/(<li.*?>.*?<\/li>\n?)+/g, '<ul class="mb-4">$&</ul>');
-            html = html.replace(/```([\s\S]*?)```/g, '<pre class="bg-slate-950 border border-slate-700 rounded p-3 my-3 overflow-x-auto"><code class="font-mono text-sm text-slate-300">$1</code></pre>');
-            html = html.replace(/`([^`]+)`/g, '<code class="bg-slate-800 text-indigo-300 px-1.5 py-0.5 rounded text-sm font-mono">$1</code>');
-            html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" class="text-indigo-400 hover:underline">$1</a>');
-            html = html.split('\n\n').map(p => (p.startsWith('<h') || p.startsWith('<ul') || p.startsWith('<pre')) ? p : `<p class="mb-3 leading-relaxed">${p.replace(/\n/g, '<br>')}</p>`).join('');
-            return html;
+            if (!text) return '';
+            return marked.parse(text);
+        }
+
+        // marked のデフォルトレンダラーを Tailwind スタイル + XSS 対策で拡張する
+        const wikiRenderer = typeof marked !== 'undefined' ? new marked.Renderer() : null;
+        if (wikiRenderer) {
+            wikiRenderer.heading = function(token) {
+                const content = this.parser.parseInline(token.tokens);
+                const cls = {
+                    1: 'text-2xl font-extrabold mt-6 mb-4 text-indigo-300',
+                    2: 'text-xl font-bold mt-5 mb-3 text-slate-100 border-b border-slate-700 pb-1',
+                    3: 'text-lg font-bold mt-4 mb-2 text-slate-200'
+                }[token.depth] || 'text-base font-bold mt-3 mb-2 text-slate-200';
+                return `<h${token.depth} class="${cls}">${content}</h${token.depth}>`;
+            };
+            wikiRenderer.paragraph = function(token) { return `<p class="mb-3 leading-relaxed">${this.parser.parseInline(token.tokens)}</p>`; };
+            wikiRenderer.list = function(token) {
+                const tag = token.ordered ? 'ol' : 'ul';
+                const body = token.items.map(it => `<li class="ml-4 ${token.ordered ? 'list-decimal' : 'list-disc'} marker:text-indigo-500 my-1">${this.parser.parseInline(it.tokens)}</li>`).join('');
+                return `<${tag} class="mb-4">${body}</${tag}>`;
+            };
+            wikiRenderer.codespan = function(token) { return `<code class="bg-slate-800 text-indigo-300 px-1.5 py-0.5 rounded text-sm font-mono">${escapeHtml(token.text)}</code>`; };
+            wikiRenderer.code = function(token) {
+                const langAttr = token.lang ? ` class="language-${escapeHtml(token.lang)}"` : '';
+                return `<pre class="bg-slate-950 border border-slate-700 rounded p-3 my-3 overflow-x-auto"><code${langAttr} class="font-mono text-sm text-slate-300">${escapeHtml(token.text)}</code></pre>`;
+            };
+            wikiRenderer.blockquote = function(token) {
+                return `<blockquote class="border-l-4 border-indigo-500/50 pl-4 my-3 text-slate-300 italic">${this.parser.parse(token.tokens)}</blockquote>`;
+            };
+            wikiRenderer.link = function(token) {
+                const target = /^https?:|^mailto:/i.test(token.href) ? ' target="_blank"' : '';
+                const t = token.title ? ` title="${escapeHtml(token.title)}"` : '';
+                return `<a href="${escapeHtml(token.href)}"${t}${target} class="text-indigo-400 hover:underline">${this.parser.parseInline(token.tokens)}</a>`;
+            };
+            wikiRenderer.image = function(token) {
+                const t = token.title ? ` title="${escapeHtml(token.title)}"` : '';
+                return `<img src="${escapeHtml(token.href)}" alt="${escapeHtml(token.text)}"${t} class="max-w-full my-3 rounded border border-slate-700">`;
+            };
+            wikiRenderer.table = function(token) {
+                const head = `<tr>${token.header.map(c => `<th class="border border-slate-600 px-2 py-1 text-left">${this.parser.parseInline(c.tokens)}</th>`).join('')}</tr>`;
+                const body = token.rows.map(r => `<tr>${r.map(c => `<td class="border border-slate-600 px-2 py-1">${this.parser.parseInline(c.tokens)}</td>`).join('')}</tr>`).join('');
+                return `<div class="overflow-x-auto my-3"><table class="w-full border-collapse text-sm">${head}${body}</table></div>`;
+            };
+            wikiRenderer.html = function(token) { return escapeHtml(token.text); };
+            wikiRenderer.text = function(token) {
+                if (token.tokens) return this.parser.parseInline(token.tokens);
+                return escapeHtml(token.text);
+            };
+            marked.use({ renderer: wikiRenderer });
         }
