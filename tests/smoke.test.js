@@ -793,4 +793,40 @@ ctx17.handleTouchStart({ touches: [{ clientX: 300, clientY: 100 }] });
 ctx17.handleTouchEnd({ changedTouches: [{ clientX: 100, clientY: 110 }], target: getStub('main-content') });
 assert(getStub('page-tabs')._html === tabsBefore, 'スワイプ: デスクトップ幅では切替しない');
 
+// 50) チャット: Telegram 風 UI（自分=右寄せ indigo・アバターなし）
+const chatRenderState = {
+    currentProjectId: 'p1',
+    currentUser: '自分',
+    projects: {
+        p1: {
+            name: 'x',
+            tasks: [],
+            files: {},
+            wikis: {},
+            chats: [
+                { id: 1, user: 'たろう', text: 'おはよう', time: '09:00', type: 'text', ts: new Date(Date.now() - 3600000).toISOString() },
+                { id: 2, user: '自分', text: 'おはようございます', time: '09:05', type: 'text', ts: new Date(Date.now() - 3500000).toISOString() },
+                { id: 3, user: '自分', text: '今日の予定を送ります', time: '09:06', type: 'text', ts: new Date(Date.now() - 3400000).toISOString() }
+            ]
+        }
+    }
+};
+const ctx18 = freshContext({ 'buddyhub.appstate.v1': JSON.stringify(chatRenderState) });
+ctx18.commit();
+const proj18 = savedState(ctx18).projects.p1;
+ctx18.renderChats(proj18.chats, proj18);
+const tl18 = getStub('chat-timeline')._html;
+assert(tl18.indexOf('bg-indigo-600 rounded-2xl') !== -1, 'Telegram: 自分のバブルが indigo になる');
+assert(tl18.indexOf('justify-end w-full') !== -1, 'Telegram: 自分のバブルが右寄せになる');
+assert(tl18.indexOf('ただろう') === -1, 'Telegram: 自分のバブルにアバターが表示されない');
+
+// 51) チャット: 相手のバブルにアバターと名前が表示される
+assert(tl18.indexOf('w-8 h-8 rounded-full bg-slate-600') !== -1, 'Telegram: 相手のアバターが表示される');
+assert(tl18.indexOf('>たろう</span>') !== -1, 'Telegram: 相手の名前が表示される');
+
+// 52) チャット: 連続メッセージはグループ化される
+assert((tl18.match(/justify-end w-full/g) || []).length === 2, 'Telegram: 自分の連続メッセージが2件描画される');
+assert(tl18.indexOf('bg-slate-600 flex') !== -1, 'Telegram: 相手のメッセージにアバターが1つだけ');
+assert((tl18.match(/w-8 h-8 rounded-full bg-slate-600/g) || []).length === 1, 'Telegram: グループ化でアバターが1つにまとまる');
+
 console.log('\nすべて成功 (' + passed + ' 項目)');
