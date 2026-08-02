@@ -5,7 +5,10 @@
   "main": "index.js",
   "scripts": {
     "dev": "serve . -l 3000",
-    "test": "node tests/smoke.test.js"
+    "test": "node tests/smoke.test.js",
+    "lint": "eslint js/ tests/ eslint.config.js",
+    "format": "prettier --write \"js/**/*.js\" \"tests/**/*.js\" \"*.js\"",
+    "format:check": "prettier --check \"js/**/*.js\" \"tests/**/*.js\" \"*.js\""
   },
   "repository": {
     "type": "git",
@@ -19,6 +22,11 @@
   },
   "homepage": "https://github.com/FlowerRicefield/buddyhub#readme",
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^17.8.0",
+    "prettier": "^3.9.6",
     "serve": "^14.2.6"
   },
   "dependencies": {
