@@ -341,6 +341,52 @@ let taskSearchQuery = '';
 let taskPriorityFilter = '';
 let dragTaskId = null;
 
+// --- スワイプ（タブ切替）状態 ---
+const SWIPE_THRESHOLD = 60;
+let swipeStartX = 0;
+let swipeStartY = 0;
+
+function isTouchDevice() {
+    return (
+        typeof window !== 'undefined' &&
+        ('ontouchstart' in window || (window.navigator && window.navigator.maxTouchPoints && window.navigator.maxTouchPoints > 0))
+    );
+}
+
+// 横スクロール領域（ファイルビューア等）内でのスワイプはタブ切替しない
+function isInHorizontalScrollArea(target) {
+    while (target && target !== document) {
+        if (target.classList && target.classList.contains('overflow-x-auto')) return true;
+        target = target.parentNode;
+    }
+    return false;
+}
+
+function handleTouchStart(e) {
+    if (!isTouchDevice() || window.innerWidth >= 768) return;
+    const t = e.touches && e.touches[0];
+    if (!t) return;
+    swipeStartX = t.clientX;
+    swipeStartY = t.clientY;
+}
+
+function handleTouchEnd(e) {
+    if (!isTouchDevice() || window.innerWidth >= 768) return;
+    if (swipeStartX === 0 && swipeStartY === 0) return;
+    const t = e.changedTouches && e.changedTouches[0];
+    if (!t) return;
+    if (isInHorizontalScrollArea(e.target)) {
+        swipeStartX = swipeStartY = 0;
+        return;
+    }
+    const dx = t.clientX - swipeStartX;
+    const dy = t.clientY - swipeStartY;
+    swipeStartX = swipeStartY = 0;
+    if (Math.abs(dx) < SWIPE_THRESHOLD || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (dx < 0) nextPage();
+    else prevPage();
+}
+
 window.addEventListener('DOMContentLoaded', () => {
     const saved = normalizeState(Storage.load());
     if (saved && saved.currentProjectId) {
@@ -352,6 +398,13 @@ window.addEventListener('DOMContentLoaded', () => {
     renderSidebarProjectList();
     updateUI();
     switchPage(0); // 初期ページ（チャット）をレンダリング
+
+    // モバイルスワイプでタブ切替
+    const mainEl = document.getElementById('main-content');
+    if (mainEl) {
+        mainEl.addEventListener('touchstart', handleTouchStart, { passive: true });
+        mainEl.addEventListener('touchend', handleTouchEnd, { passive: true });
+    }
 });
 function escapeHtml(str) {
     return !str
